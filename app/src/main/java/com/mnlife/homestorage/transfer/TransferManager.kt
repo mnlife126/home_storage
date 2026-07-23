@@ -12,6 +12,7 @@ import com.mnlife.homestorage.data.WebDavClient
 import com.mnlife.homestorage.data.WebDavFile
 import com.mnlife.homestorage.data.streamingRequestBody
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -120,19 +121,40 @@ object TransferManager {
         val name = displayName(appContext, localUri) ?: "upload"
         val id = start(name, TransferDirection.UPLOAD)
         scope.launch {
+            var tempFile: File? = null
             try {
                 val resolver = appContext.contentResolver
-                val size = fileSize(appContext, localUri)
                 val mime = resolver.getType(localUri)
                 val putUrl = joinUrl(targetFolderUrl, name)
-                val body = streamingRequestBody(mime, size) {
-                    resolver.openInputStream(localUri)
-                        ?: throw IOException("Cannot open selected file")
+
+                var size = fileSize(appContext, localUri)
+                val provider: () -> java.io.InputStream
+                if (size < 0) {
+                    // The content provider didn't report a size. Buffer to a temp file so we can
+                    // send a definite Content-Length; WebDAV servers that reject chunked uploads
+                    // require it.
+                    val temp = File.createTempFile("upload", null, appContext.cacheDir)
+                    (resolver.openInputStream(localUri)
+                        ?: throw IOException("Cannot open selected file")).use { input ->
+                        FileOutputStream(temp).use { input.copyTo(it) }
+                    }
+                    tempFile = temp
+                    size = temp.length()
+                    provider = { FileInputStream(temp) }
+                } else {
+                    provider = {
+                        resolver.openInputStream(localUri)
+                            ?: throw IOException("Cannot open selected file")
+                    }
                 }
+
+                val body = streamingRequestBody(mime, size, provider)
                 client.upload(putUrl, account.username, account.password, mime, body)
                 patch(id) { it.copy(state = TransferState.SUCCESS) }
             } catch (e: Exception) {
                 patch(id) { it.copy(state = TransferState.FAILED, error = e.message) }
+            } finally {
+                tempFile?.delete()
             }
         }
     }
@@ -188,7 +210,10 @@ object TransferManager {
                 context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
                 relativeDir,
             )
-            if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory) {
+            if (!dir.exists()) {
+                dir.mkdirs()
+            }
+            if (!dir.isDirectory) {
                 throw IOException("Cannot create directory ${dir.path}")
             }
             FileOutputStream(File(dir, name)).use { write(it) }
