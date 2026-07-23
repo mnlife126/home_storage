@@ -51,11 +51,28 @@ hands work off to the companion apps via Android `Intent`s.
 
 ```bash
 ./gradlew assembleDebug        # build the debug APK -> app/build/outputs/apk/debug/
+./gradlew assembleRelease      # build the release APK -> app/build/outputs/apk/release/
 ./gradlew testDebugUnitTest    # run unit tests
 ```
 
-CI (GitHub Actions, `.github/workflows/android.yml`) runs the unit tests, builds the debug APK
-and uploads it as a build artifact on every push and pull request.
+### Release signing
+
+By default the release build is signed with the debug key so the resulting APK is installable
+without any extra setup. To sign with your own key, set these environment variables (locally or as
+GitHub Actions secrets):
+
+| Variable | Meaning |
+| --- | --- |
+| `RELEASE_KEYSTORE_FILE` | Path to the `.jks` / `.keystore` file |
+| `RELEASE_KEYSTORE_PASSWORD` | Keystore password |
+| `RELEASE_KEY_ALIAS` | Key alias |
+| `RELEASE_KEY_PASSWORD` | Key password |
+
+CI (GitHub Actions, `.github/workflows/android.yml`) runs the unit tests, builds **both the debug
+and release APKs** and uploads each as a build artifact (`home-storage-debug-apk` /
+`home-storage-release-apk`) on every push and pull request. To have CI sign the release build with
+your own key, add repository secrets `RELEASE_KEYSTORE_BASE64` (the keystore base64-encoded),
+`RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`.
 
 ## Project structure
 
