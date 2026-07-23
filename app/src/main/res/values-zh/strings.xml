@@ -1,0 +1,58 @@
+<resources>
+    <string name="app_name">家庭存储</string>
+
+    <string name="ok">确定</string>
+    <string name="cancel">取消</string>
+    <string name="save">保存</string>
+    <string name="delete">删除</string>
+    <string name="retry">重试</string>
+    <string name="back">返回</string>
+
+    <string name="accounts">账户</string>
+    <string name="add_account">添加账户</string>
+    <string name="edit_account">编辑账户</string>
+    <string name="account_label">显示名称</string>
+    <string name="account_url">服务器地址 (WebDAV)</string>
+    <string name="account_username">用户名</string>
+    <string name="account_password">密码</string>
+    <string name="account_url_hint">https://example.com/dav/</string>
+    <string name="no_accounts">还没有账户。点击 + 添加一个 WebDAV 连接。</string>
+    <string name="account_saved">账户已保存</string>
+    <string name="invalid_url">请输入有效的 http(s) 地址</string>
+
+    <string name="empty_folder">此文件夹为空</string>
+    <string name="loading">加载中…</string>
+    <string name="sort">排序</string>
+    <string name="sort_name">名称</string>
+    <string name="sort_size">大小</string>
+    <string name="sort_modified">修改时间</string>
+    <string name="search">搜索</string>
+    <string name="details">详情</string>
+    <string name="file_size">大小</string>
+    <string name="file_modified">修改时间</string>
+    <string name="file_type">类型</string>
+    <string name="folder">文件夹</string>
+
+    <string name="play">播放</string>
+    <string name="play_with">选择播放器…</string>
+    <string name="no_player">未找到可用的播放器</string>
+
+    <string name="companions">配套应用</string>
+    <string name="davx5">DAVx5</string>
+    <string name="davx5_desc">将 WebDAV/网络存储挂载为设备上的账户。</string>
+    <string name="justplayer">Just Player</string>
+    <string name="justplayer_desc">播放来自网络存储的视频和音频。</string>
+    <string name="roundsync">Round Sync</string>
+    <string name="roundsync_desc">使用 rclone 在设备上同步文件夹。</string>
+    <string name="installed">已安装</string>
+    <string name="not_installed">未安装</string>
+    <string name="open_app">打开</string>
+    <string name="install_app">安装</string>
+    <string name="sync_folder">同步此文件夹</string>
+    <string name="mount_with_davx5">在 DAVx5 中设置挂载</string>
+    <string name="pick_saf_folder">选择已挂载的文件夹 (SAF)</string>
+
+    <string name="error_network">网络错误。请检查服务器地址和网络连接。</string>
+    <string name="error_auth">身份验证失败。请检查用户名和密码。</string>
+    <string name="error_generic">发生错误：%1$s</string>
+</resources>
