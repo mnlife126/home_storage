@@ -1,0 +1,64 @@
+<resources>
+    <string name="app_name">Home Storage</string>
+
+    <!-- Common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="retry">Retry</string>
+    <string name="back">Back</string>
+
+    <!-- Accounts -->
+    <string name="accounts">Accounts</string>
+    <string name="add_account">Add account</string>
+    <string name="edit_account">Edit account</string>
+    <string name="account_label">Display name</string>
+    <string name="account_url">Server URL (WebDAV)</string>
+    <string name="account_username">Username</string>
+    <string name="account_password">Password</string>
+    <string name="account_url_hint">https://example.com/dav/</string>
+    <string name="no_accounts">No accounts yet. Tap + to add a WebDAV connection.</string>
+    <string name="account_saved">Account saved</string>
+    <string name="invalid_url">Please enter a valid http(s) URL</string>
+
+    <!-- Browser -->
+    <string name="empty_folder">This folder is empty</string>
+    <string name="loading">Loading…</string>
+    <string name="sort">Sort</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_size">Size</string>
+    <string name="sort_modified">Modified</string>
+    <string name="search">Search</string>
+    <string name="details">Details</string>
+    <string name="file_size">Size</string>
+    <string name="file_modified">Modified</string>
+    <string name="file_type">Type</string>
+    <string name="folder">Folder</string>
+
+    <!-- Playback -->
+    <string name="play">Play</string>
+    <string name="play_with">Play with…</string>
+    <string name="no_player">No compatible player found</string>
+
+    <!-- Companion apps -->
+    <string name="companions">Companion apps</string>
+    <string name="davx5">DAVx5</string>
+    <string name="davx5_desc">Mount WebDAV/network storage as an account on your device.</string>
+    <string name="justplayer">Just Player</string>
+    <string name="justplayer_desc">Play videos and audio streamed from your network storage.</string>
+    <string name="roundsync">Round Sync</string>
+    <string name="roundsync_desc">Sync folders using rclone on your device.</string>
+    <string name="installed">Installed</string>
+    <string name="not_installed">Not installed</string>
+    <string name="open_app">Open</string>
+    <string name="install_app">Install</string>
+    <string name="sync_folder">Sync this folder</string>
+    <string name="mount_with_davx5">Set up mount in DAVx5</string>
+    <string name="pick_saf_folder">Pick a mounted folder (SAF)</string>
+
+    <!-- Errors -->
+    <string name="error_network">Network error. Check the server URL and your connection.</string>
+    <string name="error_auth">Authentication failed. Check your username and password.</string>
+    <string name="error_generic">Something went wrong: %1$s</string>
+</resources>
