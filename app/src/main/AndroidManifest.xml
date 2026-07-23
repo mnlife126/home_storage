@@ -8,7 +8,6 @@
     <queries>
         <!-- DAVx5 -->
         <package android:name="at.bitfire.davdroid" />
-        <package android:name="com.messageconcept.peppermintpay" />
         <!-- Just (Video) Player -->
         <package android:name="com.brouken.player" />
         <!-- Round Sync -->

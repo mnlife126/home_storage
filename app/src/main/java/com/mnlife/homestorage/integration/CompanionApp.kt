@@ -17,7 +17,7 @@ enum class CompanionApp(
 ) {
     DAVX5(
         packageName = "at.bitfire.davdroid",
-        alternativePackages = listOf("com.messageconcept.peppermintpay"),
+        alternativePackages = emptyList(),
         fdroidId = "at.bitfire.davdroid",
     ),
     JUST_PLAYER(

@@ -40,9 +40,10 @@ object WebDavUrls {
     }
 
     /**
-     * Build a URL with embedded basic-auth credentials, e.g. `******host/path`.
-     * Used to hand an authenticated stream URL to an external player. Credentials are
-     * percent-encoded so that special characters do not break the URL.
+     * Build a URL that carries basic-auth credentials in its userinfo component, i.e. the
+     * `username:password` pair placed before the `@` host separator. Used to hand an authenticated
+     * stream URL to an external player. The username and password are percent-encoded so that
+     * special characters do not break the URL.
      */
     fun withEmbeddedCredentials(url: String, username: String, password: String): String {
         if (username.isEmpty()) return url
