@@ -1,16 +1,18 @@
 # Home Storage
 
-An Android "home storage" file manager, inspired by Owlfiles, that **orchestrates** three
-mature, best-of-breed apps instead of reinventing them:
+An Android "home storage" file manager, inspired by Owlfiles, that is **self-contained**: it has
+its own WebDAV client, a built-in video/audio player and built-in file transfer, so you can
+configure WebDAV, play MP4 and sync files **without installing any other app**.
 
-| Role | Companion app | Package |
+| Role | Built in as | Previously needed |
 | --- | --- | --- |
-| Mount WebDAV / network storage | [DAVx5](https://www.davx5.com/) | `at.bitfire.davdroid` |
-| Play video / audio | [Just (Video) Player](https://github.com/moneytoo/Player) | `com.brouken.player` |
-| Sync folders (rclone) | [Round Sync](https://github.com/newhinton/Round-Sync) | `io.github.x0b.rs` |
+| Configure & browse WebDAV / network storage | In-app encrypted WebDAV accounts + file browser | [DAVx5](https://www.davx5.com/) |
+| Play video / audio | Built-in Media3 (ExoPlayer) player | [Just (Video) Player](https://github.com/moneytoo/Player) |
+| Download / upload (sync) files | Built-in WebDAV transfer engine | [Round Sync](https://github.com/newhinton/Round-Sync) |
 
-Home Storage itself provides a **unified WebDAV file browser** and acts as the launcher/hub that
-hands work off to the companion apps via Android `Intent`s.
+Those three apps are no longer required. They remain **optional** on the *Companion apps* screen
+only for advanced extras (e.g. DAVx5 exposing your storage to other apps via a system account/SAF,
+or Round Sync's full rclone feature set).
 
 ## Features
 
@@ -18,32 +20,30 @@ hands work off to the companion apps via Android `Intent`s.
   `EncryptedSharedPreferences` (Android Keystore-backed) and excluded from backups.
 - **Unified file browser** — folder navigation with breadcrumbs, sorting (name / size / modified),
   search, and a file-details sheet. File-type icons for video, audio, images, documents, archives.
-- **Playback** — tapping a media file (or its play button) launches **Just Player** when installed,
-  otherwise falls back to a system chooser. Because external players can't see the in-app
-  WebDAV credentials, the stream URL is handed over with encoded basic-auth userinfo.
-- **Storage mapping** — the *Companion apps* screen detects whether DAVx5 is installed and opens
-  it (or its store page) so you can mount your network storage as a device account.
-- **Sync** — the sync action and the *Companion apps* screen launch Round Sync (installing it
-  first if needed) to run your rclone tasks.
+- **Built-in playback** — tapping a media file (or its play button) opens the app's own Media3
+  player. The stream is fetched straight from WebDAV, with credentials attached as an
+  `Authorization` header (never embedded in the URL).
+- **Built-in transfers / sync** — download a single file or a whole folder (recursively) to the
+  device's `Downloads/HomeStorage`, and upload local files into the current WebDAV folder. Progress
+  is shown live in the browser. On Android 10+ downloads use `MediaStore` so no storage permission
+  is needed.
+- **Optional companions** — the *Companion apps* screen can still detect and launch DAVx5, Just
+  Player or Round Sync if you want their advanced features, but nothing here depends on them.
 - **Polish** — Material 3 UI, dark mode, English and Simplified Chinese localization.
 
-## How it works together
+## How it works
 
-1. **Mount** your storage in **DAVx5** (or point Home Storage's WebDAV account straight at your
-   server — both work; DAVx5 additionally exposes the mount to other apps/SAF).
-2. **Browse** files in Home Storage.
-3. **Play** media — Home Storage forwards the authenticated URL to **Just Player**.
-4. **Sync** — Home Storage launches **Round Sync** for rclone-based synchronization.
-
-> Note on Round Sync: it does not expose a broadly documented, stable public deep-link API for
-> triggering an arbitrary folder sync, so the integration launches the app for the user to pick
-> the remote/task. If a stable intent contract becomes available it can be wired into
-> `integration/Sync.kt`.
+1. **Add a WebDAV account** in Home Storage (server URL, username, password).
+2. **Browse** your files with breadcrumbs, search and sorting.
+3. **Play** any video/audio — it opens in the built-in player.
+4. **Download/upload** files or whole folders with the toolbar actions; watch progress in the
+   transfers bar.
 
 ## Tech stack
 
 - Kotlin + Jetpack Compose (Material 3), Navigation Compose
-- OkHttp for the internal WebDAV (`PROPFIND`) client
+- OkHttp for the internal WebDAV client (PROPFIND / GET / PUT / MKCOL)
+- AndroidX Media3 (ExoPlayer + `media3-datasource-okhttp`) for the built-in player
 - `androidx.security:security-crypto` for encrypted credential storage
 - `minSdk 24`, `targetSdk 34`
 
@@ -78,8 +78,10 @@ your own key, add repository secrets `RELEASE_KEYSTORE_BASE64` (the keystore bas
 
 ```
 app/src/main/java/com/mnlife/homestorage/
-├─ data/           # Account model, encrypted AccountStore, WebDAV client + PROPFIND parser
-├─ integration/    # CompanionApp launcher, Playback (Just Player), Sync (Round Sync)
+├─ data/           # Account model, encrypted AccountStore, WebDAV client (list/get/put) + parser
+├─ integration/    # Built-in Playback launcher + optional CompanionApp helpers
+├─ player/         # Built-in Media3 (ExoPlayer) PlayerActivity
+├─ transfer/       # Built-in WebDAV download/upload/sync engine (TransferManager)
 ├─ ui/             # Compose screens: accounts, browser, companions + navigation & theme
 └─ util/           # size/date formatters, file-type detection
 ```

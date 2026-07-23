@@ -39,23 +39,34 @@
     <!-- Playback -->
     <string name="play">Play</string>
     <string name="play_with">Play with…</string>
-    <string name="no_player">No compatible player found</string>
+    <string name="no_player">Could not start playback</string>
+
+    <!-- Transfers (built-in download / upload / sync) -->
+    <string name="download_file">Download</string>
+    <string name="download_folder">Download this folder</string>
+    <string name="upload_file">Upload a file</string>
+    <string name="download_started">Download started — saving to Downloads/HomeStorage</string>
+    <string name="upload_started">Upload started</string>
+    <string name="transfers">Transfers</string>
+    <string name="clear_finished">Clear finished</string>
+    <string name="direction_download">Downloading…</string>
+    <string name="direction_upload">Uploading…</string>
+    <string name="transfer_done">Done</string>
+    <string name="transfer_failed">Failed</string>
 
     <!-- Companion apps -->
-    <string name="companions">Companion apps</string>
+    <string name="companions">Optional external apps</string>
+    <string name="companions_note">WebDAV, playback and file transfer all work inside this app — you don\'t need to install anything else. These optional apps only add extra, advanced integrations.</string>
     <string name="davx5">DAVx5</string>
-    <string name="davx5_desc">Mount WebDAV/network storage as an account on your device.</string>
+    <string name="davx5_desc">Optional: also expose your WebDAV storage to other apps on the device (system account / SAF).</string>
     <string name="justplayer">Just Player</string>
-    <string name="justplayer_desc">Play videos and audio streamed from your network storage.</string>
+    <string name="justplayer_desc">Optional: playback is built in, but you can still hand media to Just Player if you prefer it.</string>
     <string name="roundsync">Round Sync</string>
-    <string name="roundsync_desc">Sync folders using rclone on your device.</string>
+    <string name="roundsync_desc">Optional: download/upload is built in, but Round Sync adds advanced rclone sync options.</string>
     <string name="installed">Installed</string>
     <string name="not_installed">Not installed</string>
     <string name="open_app">Open</string>
     <string name="install_app">Install</string>
-    <string name="sync_folder">Sync this folder</string>
-    <string name="mount_with_davx5">Set up mount in DAVx5</string>
-    <string name="pick_saf_folder">Pick a mounted folder (SAF)</string>
 
     <!-- Errors -->
     <string name="error_network">Network error. Check the server URL and your connection.</string>

@@ -1,13 +1,17 @@
 package com.mnlife.homestorage.data
 
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.source
 
 /** Thrown for authentication failures (HTTP 401/403). */
 class WebDavAuthException(message: String) : IOException(message)
@@ -73,7 +77,110 @@ class WebDavClient(
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(0, TimeUnit.SECONDS)
             .followRedirects(true)
             .build()
+    }
+
+    /**
+     * Download [url] and copy its body into [output], reporting progress via [onProgress]
+     * (copiedBytes, totalBytes where total is -1 when unknown). The caller owns [output] and is
+     * responsible for closing it.
+     */
+    suspend fun download(
+        url: String,
+        username: String,
+        password: String,
+        output: java.io.OutputStream,
+        onProgress: (copied: Long, total: Long) -> Unit = { _, _ -> },
+    ) = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(url)
+            .get()
+            .applyAuth(username, password)
+            .build()
+        client.newCall(request).execute().use { response ->
+            checkResponse(response)
+            val body = response.body ?: throw IOException("Empty response body")
+            val total = body.contentLength()
+            body.byteStream().use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                var copied = 0L
+                onProgress(0L, total)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    output.write(buffer, 0, read)
+                    copied += read
+                    onProgress(copied, total)
+                }
+                output.flush()
+            }
+        }
+    }
+
+    /** Upload [body] to [url] via HTTP PUT (creating or replacing the remote file). */
+    suspend fun upload(
+        url: String,
+        username: String,
+        password: String,
+        contentType: String?,
+        body: RequestBody,
+    ) = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(url)
+            .put(body)
+            .apply { contentType?.let { header("Content-Type", it) } }
+            .applyAuth(username, password)
+            .build()
+        client.newCall(request).execute().use { response -> checkResponse(response) }
+    }
+
+    /** Create the collection (directory) at [url] via MKCOL. Succeeds if it already exists. */
+    suspend fun makeCollection(url: String, username: String, password: String) =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url(url)
+                .method("MKCOL", null)
+                .applyAuth(username, password)
+                .build()
+            client.newCall(request).execute().use { response ->
+                // 405 (Method Not Allowed) means the collection already exists — treat as success.
+                if (response.code == 401 || response.code == 403) {
+                    throw WebDavAuthException("HTTP ${response.code}")
+                }
+                if (!response.isSuccessful && response.code != 405) {
+                    throw IOException("Unexpected HTTP ${response.code}")
+                }
+            }
+        }
+
+    private fun Request.Builder.applyAuth(username: String, password: String): Request.Builder {
+        if (username.isNotEmpty()) {
+            header("Authorization", Credentials.basic(username, password))
+        }
+        return this
+    }
+
+    private fun checkResponse(response: okhttp3.Response) {
+        when {
+            response.code == 401 || response.code == 403 ->
+                throw WebDavAuthException("HTTP ${response.code}")
+            !response.isSuccessful ->
+                throw IOException("Unexpected HTTP ${response.code}")
+        }
+    }
+}
+
+/** Build a streaming [RequestBody] that reads from [provider] each time it is sent. */
+fun streamingRequestBody(
+    contentType: String?,
+    contentLength: Long,
+    provider: () -> InputStream,
+): RequestBody = object : RequestBody() {
+    override fun contentType() = contentType?.toMediaTypeOrNull()
+    override fun contentLength(): Long = contentLength
+    override fun writeTo(sink: okio.BufferedSink) {
+        provider().use { input -> sink.writeAll(input.source()) }
     }
 }

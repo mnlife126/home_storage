@@ -1,6 +1,8 @@
 package com.mnlife.homestorage.ui.browser
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,13 +20,17 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -51,9 +57,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mnlife.homestorage.R
 import com.mnlife.homestorage.data.Account
 import com.mnlife.homestorage.data.WebDavFile
-import com.mnlife.homestorage.integration.CompanionApp
 import com.mnlife.homestorage.integration.Playback
-import com.mnlife.homestorage.integration.Sync
+import com.mnlife.homestorage.transfer.Transfer
+import com.mnlife.homestorage.transfer.TransferDirection
+import com.mnlife.homestorage.transfer.TransferManager
+import com.mnlife.homestorage.transfer.TransferState
 import com.mnlife.homestorage.ui.components.iconFor
 import com.mnlife.homestorage.util.FileTypes
 import com.mnlife.homestorage.util.Formatters
@@ -82,6 +90,17 @@ fun BrowserScreen(
     var showSort by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     var detailsFor by remember { mutableStateOf<WebDavFile?>(null) }
+
+    val transfers by TransferManager.transfers.collectAsState()
+
+    val uploadPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            TransferManager.uploadFile(context, account, currentUrl, uri)
+            Toast.makeText(context, R.string.upload_started, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     LaunchedEffect(currentUrl) { viewModel.load(currentUrl) }
 
@@ -113,12 +132,16 @@ fun BrowserScreen(
                     IconButton(onClick = { showSort = true }) {
                         Icon(Icons.Filled.Sort, contentDescription = stringResource(R.string.sort))
                     }
+                    IconButton(onClick = { uploadPicker.launch(arrayOf("*/*")) }) {
+                        Icon(Icons.Filled.Upload, contentDescription = stringResource(R.string.upload_file))
+                    }
                     IconButton(onClick = {
-                        if (!Sync.openRoundSync(context)) {
-                            CompanionApp.ROUND_SYNC.openInstallPage(context)
-                        }
+                        TransferManager.downloadFolder(
+                            context, account, currentUrl, crumbs.last().name
+                        )
+                        Toast.makeText(context, R.string.download_started, Toast.LENGTH_SHORT).show()
                     }) {
-                        Icon(Icons.Filled.Sync, contentDescription = stringResource(R.string.sync_folder))
+                        Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.download_folder))
                     }
                     DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
                         SortMode.entries.forEach { mode ->
@@ -139,6 +162,13 @@ fun BrowserScreen(
             Breadcrumbs(crumbs = crumbs, onNavigate = { index ->
                 while (crumbs.lastIndex > index) crumbs.removeAt(crumbs.lastIndex)
             })
+
+            if (transfers.isNotEmpty()) {
+                TransfersBar(
+                    transfers = transfers,
+                    onClear = { TransferManager.clearFinished() },
+                )
+            }
 
             if (searchActive) {
                 OutlinedTextField(
@@ -188,7 +218,75 @@ fun BrowserScreen(
     }
 
     detailsFor?.let { file ->
-        FileDetailsSheet(file = file, onDismiss = { detailsFor = null })
+        FileDetailsSheet(
+            file = file,
+            onDownload = {
+                TransferManager.downloadFile(context, account, file)
+                Toast.makeText(context, R.string.download_started, Toast.LENGTH_SHORT).show()
+                detailsFor = null
+            },
+            onDismiss = { detailsFor = null },
+        )
+    }
+}
+
+@Composable
+private fun TransfersBar(transfers: List<Transfer>, onClear: () -> Unit) {
+    val hasFinished = transfers.any { it.state != TransferState.RUNNING }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.transfers), style = MaterialTheme.typography.labelLarge)
+            if (hasFinished) {
+                IconButton(onClick = onClear) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear_finished))
+                }
+            }
+        }
+        transfers.forEach { transfer -> TransferRow(transfer) }
+    }
+}
+
+@Composable
+private fun TransferRow(transfer: Transfer) {
+    val directionLabel = when (transfer.direction) {
+        TransferDirection.DOWNLOAD -> stringResource(R.string.direction_download)
+        TransferDirection.UPLOAD -> stringResource(R.string.direction_upload)
+    }
+    val statusLabel = when (transfer.state) {
+        TransferState.RUNNING -> directionLabel
+        TransferState.SUCCESS -> stringResource(R.string.transfer_done)
+        TransferState.FAILED -> stringResource(R.string.transfer_failed)
+    }
+    Column(modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 2.dp)) {
+        Text(
+            "${transfer.name} · $statusLabel",
+            style = MaterialTheme.typography.bodySmall,
+            color = when (transfer.state) {
+                TransferState.FAILED -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
+        if (transfer.state == TransferState.RUNNING) {
+            val fraction = transfer.fraction
+            if (fraction != null) {
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 
@@ -255,7 +353,7 @@ private fun Breadcrumbs(crumbs: List<Crumb>, onNavigate: (Int) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FileDetailsSheet(file: WebDavFile, onDismiss: () -> Unit) {
+private fun FileDetailsSheet(file: WebDavFile, onDownload: () -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier
             .fillMaxWidth()
@@ -270,6 +368,20 @@ private fun FileDetailsSheet(file: WebDavFile, onDismiss: () -> Unit) {
                 DetailRow(stringResource(R.string.file_size), Formatters.humanSize(file.size))
             }
             DetailRow(stringResource(R.string.file_modified), Formatters.formatDate(file.lastModifiedEpochMillis))
+            if (!file.isDirectory) {
+                Button(
+                    onClick = onDownload,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null)
+                    Text(
+                        stringResource(R.string.download_file),
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
         }
     }
 }
