@@ -35,22 +35,33 @@
 
     <string name="play">播放</string>
     <string name="play_with">选择播放器…</string>
-    <string name="no_player">未找到可用的播放器</string>
+    <string name="no_player">无法开始播放</string>
 
-    <string name="companions">配套应用</string>
+    <!-- 传输（内置下载/上传/同步） -->
+    <string name="download_file">下载</string>
+    <string name="download_folder">下载此文件夹</string>
+    <string name="upload_file">上传文件</string>
+    <string name="download_started">已开始下载 — 保存到 Downloads/HomeStorage</string>
+    <string name="upload_started">已开始上传</string>
+    <string name="transfers">传输</string>
+    <string name="clear_finished">清除已完成</string>
+    <string name="direction_download">下载中…</string>
+    <string name="direction_upload">上传中…</string>
+    <string name="transfer_done">完成</string>
+    <string name="transfer_failed">失败</string>
+
+    <string name="companions">可选的外部应用</string>
+    <string name="companions_note">WebDAV、播放和文件传输都已内置在本应用中 — 无需再安装其他应用。这些可选应用仅提供额外的高级集成。</string>
     <string name="davx5">DAVx5</string>
-    <string name="davx5_desc">将 WebDAV/网络存储挂载为设备上的账户。</string>
+    <string name="davx5_desc">可选：将 WebDAV 存储也暴露给设备上的其他应用（系统账户 / SAF）。</string>
     <string name="justplayer">Just Player</string>
-    <string name="justplayer_desc">播放来自网络存储的视频和音频。</string>
+    <string name="justplayer_desc">可选：播放已内置，如果你更喜欢也可以把媒体交给 Just Player。</string>
     <string name="roundsync">Round Sync</string>
-    <string name="roundsync_desc">使用 rclone 在设备上同步文件夹。</string>
+    <string name="roundsync_desc">可选：下载/上传已内置，Round Sync 提供更高级的 rclone 同步选项。</string>
     <string name="installed">已安装</string>
     <string name="not_installed">未安装</string>
     <string name="open_app">打开</string>
     <string name="install_app">安装</string>
-    <string name="sync_folder">同步此文件夹</string>
-    <string name="mount_with_davx5">在 DAVx5 中设置挂载</string>
-    <string name="pick_saf_folder">选择已挂载的文件夹 (SAF)</string>
 
     <string name="error_network">网络错误。请检查服务器地址和网络连接。</string>
     <string name="error_auth">身份验证失败。请检查用户名和密码。</string>

@@ -63,6 +63,11 @@ fun CompanionsScreen(onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text(
+                stringResource(R.string.companions_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             companions.forEach { info ->
                 val installed = info.app.isInstalled(context)
                 Card(modifier = Modifier.fillMaxWidth()) {

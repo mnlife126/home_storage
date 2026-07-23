@@ -2,57 +2,35 @@ package com.mnlife.homestorage.integration
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import com.mnlife.homestorage.data.Account
 import com.mnlife.homestorage.data.WebDavFile
-import com.mnlife.homestorage.data.WebDavUrls
-import com.mnlife.homestorage.util.FileTypes
+import com.mnlife.homestorage.player.PlayerActivity
 
 /**
- * Builds intents to play media in an external player, preferring Just Player when installed and
- * falling back to a system chooser.
+ * Plays media with the app's own built-in player ([PlayerActivity]), so no external player such as
+ * Just Player needs to be installed. Credentials are passed as intent extras to the (non-exported)
+ * player, which attaches them as an HTTP basic-auth header — they are never embedded in the URL.
  */
 object Playback {
 
     /**
-     * Play [file] from [account]. Because the media lives behind WebDAV basic-auth and external
-     * players cannot see our credentials, the URL is handed over with embedded credentials.
+     * Play [file] from [account] inside the app.
      *
-     * @return true if a player was launched.
+     * @return true if the player was launched.
      */
     fun play(context: Context, account: Account, file: WebDavFile): Boolean {
-        val authedUrl = WebDavUrls.withEmbeddedCredentials(
-            url = file.href,
-            username = account.username,
-            password = account.password,
-        )
-        val uri = Uri.parse(authedUrl)
-        val mime = FileTypes.mimeType(file)
-
-        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, mime)
-            putExtra("title", file.name)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val intent = Intent(context, PlayerActivity::class.java).apply {
+            putExtra(PlayerActivity.EXTRA_URL, file.href)
+            putExtra(PlayerActivity.EXTRA_TITLE, file.name)
+            putExtra(PlayerActivity.EXTRA_USERNAME, account.username)
+            putExtra(PlayerActivity.EXTRA_PASSWORD, account.password)
+            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-
-        // Prefer Just Player if available.
-        val justPlayerPkg = CompanionApp.JUST_PLAYER.resolveInstalledPackage(context)
-        if (justPlayerPkg != null) {
-            val direct = Intent(viewIntent).setPackage(justPlayerPkg)
-            if (tryStart(context, direct)) return true
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
         }
-
-        // Fall back to a chooser across all capable players.
-        val chooser = Intent.createChooser(viewIntent, null)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return tryStart(context, chooser)
-    }
-
-    private fun tryStart(context: Context, intent: Intent): Boolean = try {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-        true
-    } catch (_: Exception) {
-        false
     }
 }
