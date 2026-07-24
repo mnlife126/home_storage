@@ -53,8 +53,6 @@ object PropfindParser {
             throw notWebDavResponse(e)
         } catch (e: java.io.IOException) {
             throw notWebDavResponse(e)
-        } catch (e: javax.xml.parsers.ParserConfigurationException) {
-            throw notWebDavResponse(e)
         }
 
         val normalizedRequest = requestPath?.let { normalizePath(it) }

@@ -90,7 +90,7 @@ class WebDavClient(
                         .also { Log.d(TAG, "PROPFIND $url -> ${it.size} entr(y/ies)") }
                 } catch (e: WebDavResponseException) {
                     // Enrich the parser's generic message with the HTTP status and Content-Type.
-                    throw WebDavResponseException(nonWebDavMessage(response.code, contentType), e.cause)
+                    throw WebDavResponseException(nonWebDavMessage(response.code, contentType), e)
                 }
             }
         }
