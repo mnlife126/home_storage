@@ -47,7 +47,19 @@ object PropfindParser {
             setFeature("http://xml.org/sax/features/external-parameter-entities", false)
             isExpandEntityReferences = false
         }
-        val doc = factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
+        val doc = try {
+            factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
+        } catch (e: Exception) {
+            // The body was not valid WebDAV XML. This commonly happens when the URL points at a
+            // web UI (e.g. a NAS admin login page) instead of a WebDAV endpoint, which returns an
+            // HTML page. Surface a clear, actionable message instead of a cryptic parser error such
+            // as "http://apache.org/xml/features/disallow-doctype-decl".
+            throw WebDavResponseException(
+                "The server did not return a valid WebDAV response. Make sure the URL points to a " +
+                    "WebDAV endpoint (not a web login page).",
+                e,
+            )
+        }
 
         val normalizedRequest = requestPath?.let { normalizePath(it) }
         val result = mutableListOf<WebDavFile>()

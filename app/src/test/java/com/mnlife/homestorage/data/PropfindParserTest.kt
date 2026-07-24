@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -98,5 +99,18 @@ class PropfindParserTest {
         assertEquals(1, files.size)
         assertEquals(10L, files[0].size)
         assertNull(files[0].contentType)
+    }
+
+    @Test
+    fun throwsClearErrorForHtmlBody() {
+        val html = """
+            <!DOCTYPE html>
+            <html><head><title>Login</title></head>
+            <body>Please sign in</body></html>
+        """.trimIndent()
+        val error = assertThrows(WebDavResponseException::class.java) {
+            PropfindParser.parse(html, requestPath = "/")
+        }
+        assertTrue(error.message!!.contains("WebDAV"))
     }
 }

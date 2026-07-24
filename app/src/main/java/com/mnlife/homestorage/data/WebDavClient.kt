@@ -18,6 +18,12 @@ import okio.source
 class WebDavAuthException(message: String) : IOException(message)
 
 /**
+ * Thrown when the server responded successfully but its body is not a valid WebDAV multistatus
+ * response (for example an HTML page returned by a NAS web UI instead of a WebDAV endpoint).
+ */
+class WebDavResponseException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/**
  * A very small WebDAV client built on OkHttp. Supports the operations the browser needs:
  * listing a collection via PROPFIND and building download/stream URLs.
  */
