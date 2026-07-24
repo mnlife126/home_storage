@@ -111,6 +111,6 @@ class PropfindParserTest {
         val error = assertThrows(WebDavResponseException::class.java) {
             PropfindParser.parse(html, requestPath = "/")
         }
-        assertTrue(error.message!!.contains("WebDAV"))
+        assertTrue(error.message?.contains("WebDAV") == true)
     }
 }
