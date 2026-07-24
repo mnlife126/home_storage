@@ -3,11 +3,14 @@ package com.mnlife.homestorage.player
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 
 /**
  * Foreground [MediaSessionService] that owns the [ExoPlayer]. Hosting playback in a service (rather
@@ -34,7 +37,9 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         dataSourceFactory.player = player
-        mediaSession = MediaSession.Builder(this, player).build()
+        mediaSession = MediaSession.Builder(this, player)
+            .setCallback(MediaItemResolvingCallback)
+            .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -56,5 +61,29 @@ class PlaybackService : MediaSessionService() {
         }
         mediaSession = null
         super.onDestroy()
+    }
+
+    /**
+     * When a [androidx.media3.session.MediaController] hands a [MediaItem] to this session across the
+     * Binder, Media3 strips the item's `localConfiguration` (its URI); only [MediaItem.requestMetadata]
+     * survives the trip. Without a URI, [DefaultMediaSourceFactory] cannot build a source and playback
+     * silently fails. This callback rebuilds each item's URI from the [PlaybackRequest] carried in its
+     * request metadata before the player receives it.
+     */
+    private object MediaItemResolvingCallback : MediaSession.Callback {
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> {
+            val resolved = mediaItems.mapTo(ArrayList(mediaItems.size)) { item ->
+                if (item.localConfiguration != null) {
+                    item
+                } else {
+                    PlaybackRequest.fromBundle(item.requestMetadata.extras)?.toMediaItem() ?: item
+                }
+            }
+            return Futures.immediateFuture(resolved)
+        }
     }
 }
