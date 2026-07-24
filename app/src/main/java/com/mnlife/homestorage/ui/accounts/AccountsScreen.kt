@@ -14,6 +14,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -31,8 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.mnlife.homestorage.R
+import com.mnlife.homestorage.data.Account
 import com.mnlife.homestorage.data.AccountStore
+import com.mnlife.homestorage.data.StorageType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,10 +93,10 @@ fun AccountsScreen(
                             .fillMaxWidth()
                             .clickable { onOpenAccount(account.id) },
                         leadingContent = {
-                            Icon(Icons.Filled.Cloud, contentDescription = null)
+                            Icon(iconFor(account.type), contentDescription = null)
                         },
-                        headlineContent = { Text(account.label.ifBlank { account.baseUrl }) },
-                        supportingContent = { Text(account.baseUrl) },
+                        headlineContent = { Text(account.label.ifBlank { subtitleFor(account) }) },
+                        supportingContent = { Text(subtitleFor(account)) },
                         trailingContent = {
                             IconButton(onClick = { store.remove(account.id) }) {
                                 Icon(
@@ -105,4 +110,17 @@ fun AccountsScreen(
             }
         }
     }
+}
+
+private fun iconFor(type: StorageType): ImageVector = when (type) {
+    StorageType.WEBDAV -> Icons.Filled.Cloud
+    StorageType.LOCAL -> Icons.Filled.Folder
+    StorageType.NFS -> Icons.Filled.Storage
+}
+
+/** A short connection detail shown under each account, appropriate for its storage type. */
+private fun subtitleFor(account: Account): String = when (account.type) {
+    StorageType.WEBDAV -> account.baseUrl
+    StorageType.LOCAL -> android.net.Uri.decode(account.baseUrl)
+    StorageType.NFS -> "${account.host}:${account.exportPath}"
 }

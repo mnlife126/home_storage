@@ -16,9 +16,32 @@
     <string name="account_username">用户名</string>
     <string name="account_password">密码</string>
     <string name="account_url_hint">https://example.com/dav/</string>
-    <string name="no_accounts">还没有账户。点击 + 添加一个 WebDAV 连接。</string>
+    <string name="no_accounts">还没有账户。点击 + 添加一个存储连接。</string>
     <string name="account_saved">账户已保存</string>
     <string name="invalid_url">请输入有效的 http(s) 地址</string>
+
+    <!-- 存储类型 -->
+    <string name="storage_type">存储类型</string>
+    <string name="storage_type_webdav">WebDAV</string>
+    <string name="storage_type_local">本地文件</string>
+    <string name="storage_type_nfs">NFS</string>
+
+    <!-- 本地（存储访问框架） -->
+    <string name="account_folder">文件夹</string>
+    <string name="choose_folder">选择文件夹</string>
+    <string name="change_folder">更改文件夹</string>
+    <string name="no_folder_selected">未选择文件夹</string>
+    <string name="invalid_folder">请选择一个文件夹</string>
+
+    <!-- NFS -->
+    <string name="account_host">主机</string>
+    <string name="account_host_hint">192.168.1.10</string>
+    <string name="account_export">导出路径</string>
+    <string name="account_export_hint">/volume1/media</string>
+    <string name="account_uid">用户 ID (uid)</string>
+    <string name="account_gid">组 ID (gid)</string>
+    <string name="invalid_host">请输入主机地址</string>
+    <string name="invalid_export">请输入导出路径</string>
 
     <string name="empty_folder">此文件夹为空</string>
     <string name="loading">加载中…</string>
