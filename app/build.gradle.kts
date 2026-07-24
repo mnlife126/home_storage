@@ -4,6 +4,16 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// Base marketing version. The build number from CI is appended so every CI build produces a
+// higher versionCode/versionName than the previous one.
+val baseVersionName = "0.1.0"
+
+// GitHub Actions exposes the monotonically increasing run counter via GITHUB_RUN_NUMBER. Use it as
+// the app's versionCode so each CI build is treated as an upgrade — installing a newer APK over an
+// already-installed one no longer fails with a version-conflict/downgrade error. Local builds
+// (where the variable is absent) fall back to 1.
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
 android {
     namespace = "com.mnlife.homestorage"
     compileSdk = 34
@@ -12,8 +22,8 @@ android {
         applicationId = "com.mnlife.homestorage"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = buildNumber
+        versionName = "$baseVersionName.$buildNumber"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
