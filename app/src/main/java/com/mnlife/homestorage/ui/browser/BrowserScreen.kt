@@ -417,7 +417,11 @@ private fun sortLabel(mode: SortMode): String = when (mode) {
 
 @Composable
 private fun errorText(kind: ErrorKind, message: String?): String = when (kind) {
-    ErrorKind.NETWORK -> stringResource(R.string.error_network)
+    ErrorKind.NETWORK -> if (message.isNullOrBlank()) {
+        stringResource(R.string.error_network)
+    } else {
+        stringResource(R.string.error_network_detail, message)
+    }
     ErrorKind.AUTH -> stringResource(R.string.error_auth)
     ErrorKind.GENERIC -> stringResource(R.string.error_generic, message ?: "")
 }

@@ -1,5 +1,6 @@
 package com.mnlife.homestorage.ui.browser
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mnlife.homestorage.data.Account
@@ -48,24 +49,34 @@ class BrowserViewModel(
     private val client: WebDavClient = WebDavClient(),
 ) : ViewModel() {
 
+    private companion object {
+        const val TAG = "BrowserViewModel"
+    }
+
     private val _state = MutableStateFlow(BrowserUiState())
     val state: StateFlow<BrowserUiState> = _state.asStateFlow()
 
     fun load(url: String) {
         _state.value = _state.value.copy(loading = true, error = null, errorMessage = null)
         viewModelScope.launch {
+            Log.d(TAG, "Loading $url (user='${account.username}')")
             try {
                 val files = client.list(url, account.username, account.password)
                 _state.value = _state.value.copy(loading = false, files = files)
             } catch (e: WebDavAuthException) {
+                Log.w(TAG, "Auth error loading $url", e)
                 _state.value = _state.value.copy(
                     loading = false, error = ErrorKind.AUTH, errorMessage = e.message
                 )
             } catch (e: IOException) {
+                Log.w(TAG, "Network error loading $url", e)
                 _state.value = _state.value.copy(
-                    loading = false, error = ErrorKind.NETWORK, errorMessage = e.message
+                    loading = false,
+                    error = ErrorKind.NETWORK,
+                    errorMessage = e.message ?: e.javaClass.simpleName,
                 )
             } catch (e: Exception) {
+                Log.e(TAG, "Unexpected error loading $url", e)
                 _state.value = _state.value.copy(
                     loading = false, error = ErrorKind.GENERIC, errorMessage = e.message
                 )

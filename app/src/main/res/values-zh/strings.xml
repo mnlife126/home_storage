@@ -64,6 +64,7 @@
     <string name="install_app">安装</string>
 
     <string name="error_network">网络错误。请检查服务器地址和网络连接。</string>
+    <string name="error_network_detail">网络错误：%1$s。请检查服务器地址和网络连接。</string>
     <string name="error_auth">身份验证失败。请检查用户名和密码。</string>
     <string name="error_generic">发生错误：%1$s</string>
 </resources>
