@@ -1,152 +1,127 @@
 package com.mnlife.homestorage.player
 
-import android.net.Uri
+import android.content.ComponentName
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.OptIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.media3.ui.PlayerView
-import com.mnlife.homestorage.data.storage.nfs.RpcAuth
+import com.google.common.util.concurrent.ListenableFuture
+import com.mnlife.homestorage.data.AccountStore
+import com.mnlife.homestorage.data.storage.StorageProviders
 import com.mnlife.homestorage.ui.theme.HomeStorageTheme
-import okhttp3.OkHttpClient
+import kotlinx.coroutines.launch
 
 /**
  * Built-in video/audio player (replaces the need for an external player such as Just Player).
  *
- * Plays media streamed from any storage backend. The kind of Media3 data source is chosen from the
- * `EXTRA_SOURCE_TYPE` extra: HTTP with an optional `Authorization` header (WebDAV), the platform
- * data source for a `content://` URI (local files), or the app's [NfsDataSource] (NFS).
- *
- * Audio files get a dedicated, polished "Now Playing" UI ([NowPlayingScreen]); video keeps the
- * standard full-screen [PlayerView].
+ * Playback itself runs in [PlaybackService]; this activity only connects a [MediaController] to
+ * drive and mirror it, so audio keeps playing in the background and via the media notification.
+ * Audio files get a dedicated, polished "Now Playing" UI ([NowPlayingScreen]) with lyrics, repeat,
+ * speed and a sleep timer; video keeps the standard full-screen [PlayerView].
  */
 @OptIn(UnstableApi::class)
 class PlayerActivity : ComponentActivity() {
 
-    private var player: ExoPlayer? = null
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var controller by mutableStateOf<MediaController?>(null)
+    private var lyrics by mutableStateOf<List<LyricLine>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
-        val isAudio = intent.getBooleanExtra(EXTRA_IS_AUDIO, false)
-
-        val playbackUri = resolveUri()
-        if (playbackUri == null) {
+        val request = PlaybackRequest.fromIntent(intent)
+        if (request == null || request.toMediaItem() == null) {
             finish()
             return
         }
-        val factory = resolveDataSourceFactory()
 
-        val exoPlayer = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(factory))
-            .build()
-            .also { player = it }
+        if (!request.isAudio) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
 
-        val mediaItem = MediaItem.Builder()
-            .setUri(playbackUri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
-            .build()
-        exoPlayer.setMediaItem(mediaItem)
-        exoPlayer.playWhenReady = true
-        exoPlayer.prepare()
+        setContent {
+            HomeStorageTheme {
+                val activeController = controller
+                when {
+                    activeController == null -> Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) { CircularProgressIndicator() }
 
-        if (isAudio) {
-            setContent {
-                HomeStorageTheme {
-                    NowPlayingScreen(
-                        player = exoPlayer,
-                        fallbackTitle = title,
+                    request.isAudio -> NowPlayingScreen(
+                        player = activeController,
+                        fallbackTitle = request.title,
+                        lyrics = lyrics,
                         onBack = { finish() },
+                    )
+
+                    else -> AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { context ->
+                            PlayerView(context).apply {
+                                keepScreenOn = true
+                                player = activeController
+                            }
+                        },
                     )
                 }
             }
-        } else {
-            setContent {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { context ->
-                        PlayerView(context).apply {
-                            keepScreenOn = true
-                            this.player = exoPlayer
-                        }
-                    },
-                )
-            }
         }
+
+        connectController(request)
+        if (request.isAudio) loadLyrics(request)
     }
 
-    /** The URI handed to the [MediaItem]; for NFS it is only an identifier the data source ignores. */
-    private fun resolveUri(): Uri? = when (intent.getStringExtra(EXTRA_SOURCE_TYPE)) {
-        SOURCE_HTTP, SOURCE_URI -> intent.getStringExtra(EXTRA_URL)?.let { Uri.parse(it) }
-        SOURCE_NFS -> {
-            val host = intent.getStringExtra(EXTRA_NFS_HOST)
-            val path = intent.getStringExtra(EXTRA_NFS_PATH)
-            if (host != null && path != null) Uri.parse("nfs://$host$path") else null
-        }
-        else -> null
+    private fun connectController(request: PlaybackRequest) {
+        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
+        val future = MediaController.Builder(this, token).buildAsync()
+        controllerFuture = future
+        future.addListener({
+            val mediaController = future.get()
+            request.toMediaItem()?.let { item ->
+                mediaController.setMediaItem(item)
+                mediaController.playWhenReady = true
+                mediaController.prepare()
+            }
+            controller = mediaController
+        }, ContextCompat.getMainExecutor(this))
     }
 
-    private fun resolveDataSourceFactory(): DataSource.Factory =
-        when (intent.getStringExtra(EXTRA_SOURCE_TYPE)) {
-            SOURCE_HTTP -> {
-                val httpFactory = OkHttpDataSource.Factory(OkHttpClient())
-                intent.getStringExtra(EXTRA_AUTH_HEADER)?.let { header ->
-                    httpFactory.setDefaultRequestProperties(mapOf("Authorization" to header))
-                }
-                httpFactory
-            }
-            SOURCE_NFS -> NfsDataSourceFactory(
-                host = intent.getStringExtra(EXTRA_NFS_HOST).orEmpty(),
-                export = intent.getStringExtra(EXTRA_NFS_EXPORT).orEmpty(),
-                path = intent.getStringExtra(EXTRA_NFS_PATH).orEmpty(),
-                auth = RpcAuth(
-                    uid = intent.getIntExtra(EXTRA_NFS_UID, 0),
-                    gid = intent.getIntExtra(EXTRA_NFS_GID, 0),
-                ),
-            )
-            // SOURCE_URI and any fallback: the platform data source handles content:// and file://.
-            else -> DefaultDataSource.Factory(this)
+    private fun loadLyrics(request: PlaybackRequest) {
+        val accountId = intent.getStringExtra(EXTRA_ACCOUNT_ID) ?: return
+        val folderPath = intent.getStringExtra(EXTRA_FOLDER_PATH) ?: return
+        val account = AccountStore.get(this).get(accountId) ?: return
+        val provider = StorageProviders.create(this, account)
+        lifecycleScope.launch {
+            lyrics = LyricsLoader.load(provider, folderPath, request.title)
         }
-
-    override fun onStop() {
-        super.onStop()
-        player?.pause()
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        player?.release()
-        player = null
+        controller = null
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
     }
 
     companion object {
-        const val EXTRA_TITLE = "extra_title"
-        const val EXTRA_IS_AUDIO = "extra_is_audio"
-        const val EXTRA_SOURCE_TYPE = "extra_source_type"
-        const val EXTRA_URL = "extra_url"
-        const val EXTRA_AUTH_HEADER = "extra_auth_header"
-        const val EXTRA_NFS_HOST = "extra_nfs_host"
-        const val EXTRA_NFS_EXPORT = "extra_nfs_export"
-        const val EXTRA_NFS_PATH = "extra_nfs_path"
-        const val EXTRA_NFS_UID = "extra_nfs_uid"
-        const val EXTRA_NFS_GID = "extra_nfs_gid"
-
-        const val SOURCE_HTTP = "http"
-        const val SOURCE_URI = "uri"
-        const val SOURCE_NFS = "nfs"
+        const val EXTRA_ACCOUNT_ID = "extra_account_id"
+        const val EXTRA_FOLDER_PATH = "extra_folder_path"
     }
 }

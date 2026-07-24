@@ -62,6 +62,13 @@
     <string name="player_pause">暂停</string>
     <string name="player_rewind">后退 10 秒</string>
     <string name="player_forward">前进 10 秒</string>
+    <string name="player_repeat">循环模式</string>
+    <string name="player_speed">播放速度</string>
+    <string name="player_sleep_timer">定时关闭</string>
+    <string name="player_show_lyrics">歌词</string>
+    <string name="sleep_off">关闭</string>
+    <string name="sleep_minutes">%1$d 分钟</string>
+    <string name="sleep_remaining">%1$s 后停止播放</string>
 
     <!-- 传输（内置下载/上传/同步） -->
     <string name="download_file">下载</string>

@@ -211,11 +211,11 @@ fun BrowserScreen(
                             onClick = {
                                 when {
                                     file.isDirectory -> openFolder(file)
-                                    FileTypes.isPlayable(file) -> playOrToast(context, account, file)
+                                    FileTypes.isPlayable(file) -> playOrToast(context, account, file, currentUrl)
                                     else -> detailsFor = file
                                 }
                             },
-                            onPlay = { playOrToast(context, account, file) },
+                            onPlay = { playOrToast(context, account, file, currentUrl) },
                         )
                     }
                 }
@@ -296,8 +296,13 @@ private fun TransferRow(transfer: Transfer) {
     }
 }
 
-private fun playOrToast(context: android.content.Context, account: Account, file: StorageFile) {
-    if (!Playback.play(context, account, file)) {
+private fun playOrToast(
+    context: android.content.Context,
+    account: Account,
+    file: StorageFile,
+    folderPath: String,
+) {
+    if (!Playback.play(context, account, file, folderPath)) {
         Toast.makeText(context, R.string.no_player, Toast.LENGTH_SHORT).show()
     }
 }
