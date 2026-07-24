@@ -5,6 +5,7 @@ import android.content.Intent
 import com.mnlife.homestorage.data.Account
 import com.mnlife.homestorage.data.WebDavFile
 import com.mnlife.homestorage.player.PlayerActivity
+import com.mnlife.homestorage.util.FileTypes
 
 /**
  * Plays media with the app's own built-in player ([PlayerActivity]), so no external player such as
@@ -24,6 +25,7 @@ object Playback {
             putExtra(PlayerActivity.EXTRA_TITLE, file.name)
             putExtra(PlayerActivity.EXTRA_USERNAME, account.username)
             putExtra(PlayerActivity.EXTRA_PASSWORD, account.password)
+            putExtra(PlayerActivity.EXTRA_IS_AUDIO, FileTypes.kindOf(file) == FileTypes.Kind.AUDIO)
             if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return try {

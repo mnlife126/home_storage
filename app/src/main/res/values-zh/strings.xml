@@ -36,6 +36,9 @@
     <string name="play">播放</string>
     <string name="play_with">选择播放器…</string>
     <string name="no_player">无法开始播放</string>
+    <string name="player_pause">暂停</string>
+    <string name="player_rewind">后退 10 秒</string>
+    <string name="player_forward">前进 10 秒</string>
 
     <!-- 传输（内置下载/上传/同步） -->
     <string name="download_file">下载</string>
