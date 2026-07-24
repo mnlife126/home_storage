@@ -7,6 +7,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.ParserConfigurationException
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 
@@ -42,9 +43,17 @@ object PropfindParser {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             // Harden against XXE — this XML comes from a remote server.
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            //
+            // Not every parser recognizes every feature. In particular, Android's
+            // bundled (Expat-based) parser does not support the Apache-specific
+            // "disallow-doctype-decl" feature and throws ParserConfigurationException
+            // whose message is the feature URI. Setting each feature defensively lets
+            // unsupported ones degrade gracefully instead of surfacing a cryptic
+            // "http://apache.org/xml/features/disallow-doctype-decl" error to the user.
+            trySetFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            trySetFeature("http://xml.org/sax/features/external-general-entities", false)
+            trySetFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            trySetFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
             isExpandEntityReferences = false
         }
         val doc = try {
@@ -69,6 +78,21 @@ object PropfindParser {
             result.add(file)
         }
         return result
+    }
+
+    /**
+     * Set a parser feature, ignoring it if the underlying parser does not recognize or support it.
+     *
+     * Different XML parser implementations (JVM's Xerces vs. Android's Expat) support different
+     * feature sets. Attempting to set an unsupported feature throws [ParserConfigurationException],
+     * so we swallow that here to keep the parser usable across platforms.
+     */
+    private fun DocumentBuilderFactory.trySetFeature(name: String, value: Boolean) {
+        try {
+            setFeature(name, value)
+        } catch (_: ParserConfigurationException) {
+            // Feature not recognized/supported by this parser — safe to ignore.
+        }
     }
 
     /**
