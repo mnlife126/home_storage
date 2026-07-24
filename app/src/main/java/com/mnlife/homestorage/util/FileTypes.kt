@@ -1,6 +1,6 @@
 package com.mnlife.homestorage.util
 
-import com.mnlife.homestorage.data.WebDavFile
+import com.mnlife.homestorage.data.StorageFile
 
 /** File-type classification helpers used for icons and player selection. */
 object FileTypes {
@@ -25,7 +25,7 @@ object FileTypes {
 
     fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()
 
-    fun kindOf(file: WebDavFile): Kind {
+    fun kindOf(file: StorageFile): Kind {
         if (file.isDirectory) return Kind.FOLDER
         return when (extensionOf(file.name)) {
             in videoExt -> Kind.VIDEO
@@ -37,11 +37,11 @@ object FileTypes {
         }
     }
 
-    fun isPlayable(file: WebDavFile): Boolean =
+    fun isPlayable(file: StorageFile): Boolean =
         kindOf(file) == Kind.VIDEO || kindOf(file) == Kind.AUDIO
 
     /** Best-effort MIME type for an Intent, falling back to a wildcard by kind. */
-    fun mimeType(file: WebDavFile): String {
+    fun mimeType(file: StorageFile): String {
         file.contentType?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
             ?.let { return it.substringBefore(';').trim() }
         return when (kindOf(file)) {

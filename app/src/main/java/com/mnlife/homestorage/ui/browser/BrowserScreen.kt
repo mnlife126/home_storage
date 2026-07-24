@@ -56,7 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mnlife.homestorage.R
 import com.mnlife.homestorage.data.Account
-import com.mnlife.homestorage.data.WebDavFile
+import com.mnlife.homestorage.data.StorageFile
+import com.mnlife.homestorage.data.storage.StorageProviders
 import com.mnlife.homestorage.integration.Playback
 import com.mnlife.homestorage.transfer.Transfer
 import com.mnlife.homestorage.transfer.TransferDirection
@@ -67,6 +68,7 @@ import com.mnlife.homestorage.util.FileTypes
 import com.mnlife.homestorage.util.Formatters
 import android.widget.Toast
 
+/** A single navigation step. [url] is the backend-neutral path/locator of the folder. */
 private data class Crumb(val name: String, val url: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,20 +78,24 @@ fun BrowserScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val provider = remember(account.id) {
+        StorageProviders.create(context.applicationContext, account)
+    }
     val viewModel: BrowserViewModel = viewModel(
         key = "browser_${account.id}",
-        factory = BrowserViewModelFactory(account),
+        factory = BrowserViewModelFactory(provider),
     )
     val state by viewModel.state.collectAsState()
 
     val crumbs = remember(account.id) {
-        mutableStateListOf(Crumb(account.label.ifBlank { account.baseUrl }, account.normalizedBaseUrl))
+        val root = provider.root()
+        mutableStateListOf(Crumb(account.label.ifBlank { root.name }, root.path))
     }
     val currentUrl = crumbs.last().url
 
     var showSort by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
-    var detailsFor by remember { mutableStateOf<WebDavFile?>(null) }
+    var detailsFor by remember { mutableStateOf<StorageFile?>(null) }
 
     val transfers by TransferManager.transfers.collectAsState()
 
@@ -97,7 +103,7 @@ fun BrowserScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            TransferManager.uploadFile(context, account, currentUrl, uri)
+            TransferManager.uploadFile(context, provider, currentUrl, uri)
             Toast.makeText(context, R.string.upload_started, Toast.LENGTH_SHORT).show()
         }
     }
@@ -107,8 +113,8 @@ fun BrowserScreen(
     // Intercept back to pop folder navigation before leaving the screen.
     BackHandler(enabled = crumbs.size > 1) { crumbs.removeAt(crumbs.lastIndex) }
 
-    fun openFolder(file: WebDavFile) {
-        crumbs.add(Crumb(file.name, file.href))
+    fun openFolder(file: StorageFile) {
+        crumbs.add(Crumb(file.name, file.path))
     }
 
     Scaffold(
@@ -137,7 +143,7 @@ fun BrowserScreen(
                     }
                     IconButton(onClick = {
                         TransferManager.downloadFolder(
-                            context, account, currentUrl, crumbs.last().name
+                            context, provider, currentUrl, crumbs.last().name
                         )
                         Toast.makeText(context, R.string.download_started, Toast.LENGTH_SHORT).show()
                     }) {
@@ -199,7 +205,7 @@ fun BrowserScreen(
                     Text(stringResource(R.string.empty_folder))
                 }
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(state.visibleFiles, key = { it.href }) { file ->
+                    items(state.visibleFiles, key = { it.path }) { file ->
                         FileRow(
                             file = file,
                             onClick = {
@@ -221,7 +227,7 @@ fun BrowserScreen(
         FileDetailsSheet(
             file = file,
             onDownload = {
-                TransferManager.downloadFile(context, account, file)
+                TransferManager.downloadFile(context, provider, file)
                 Toast.makeText(context, R.string.download_started, Toast.LENGTH_SHORT).show()
                 detailsFor = null
             },
@@ -290,7 +296,7 @@ private fun TransferRow(transfer: Transfer) {
     }
 }
 
-private fun playOrToast(context: android.content.Context, account: Account, file: WebDavFile) {
+private fun playOrToast(context: android.content.Context, account: Account, file: StorageFile) {
     if (!Playback.play(context, account, file)) {
         Toast.makeText(context, R.string.no_player, Toast.LENGTH_SHORT).show()
     }
@@ -299,7 +305,7 @@ private fun playOrToast(context: android.content.Context, account: Account, file
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FileRow(
-    file: WebDavFile,
+    file: StorageFile,
     onClick: () -> Unit,
     onPlay: () -> Unit,
 ) {
@@ -353,7 +359,7 @@ private fun Breadcrumbs(crumbs: List<Crumb>, onNavigate: (Int) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FileDetailsSheet(file: WebDavFile, onDownload: () -> Unit, onDismiss: () -> Unit) {
+private fun FileDetailsSheet(file: StorageFile, onDownload: () -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier
             .fillMaxWidth()

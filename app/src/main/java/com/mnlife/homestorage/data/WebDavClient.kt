@@ -48,7 +48,7 @@ class WebDavClient(
      * List the direct children of [url] using PROPFIND Depth: 1.
      * The requested collection itself is filtered out of the results.
      */
-    suspend fun list(url: String, username: String, password: String): List<WebDavFile> =
+    suspend fun list(url: String, username: String, password: String): List<StorageFile> =
         withContext(Dispatchers.IO) {
             val request = Request.Builder()
                 .url(url)
@@ -86,7 +86,7 @@ class WebDavClient(
                 }
                 try {
                     PropfindParser.parse(body, requestPath)
-                        .map { it.copy(href = WebDavUrls.resolveHref(url, it.href)) }
+                        .map { it.copy(path = WebDavUrls.resolveHref(url, it.path)) }
                         .also { Log.d(TAG, "PROPFIND $url -> ${it.size} entr(y/ies)") }
                 } catch (e: WebDavResponseException) {
                     // Enrich the parser's generic message with the HTTP status and Content-Type.
