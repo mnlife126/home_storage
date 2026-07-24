@@ -36,9 +36,8 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        dataSourceFactory.player = player
         mediaSession = MediaSession.Builder(this, player)
-            .setCallback(MediaItemResolvingCallback)
+            .setCallback(MediaItemResolvingCallback(dataSourceFactory))
             .build()
     }
 
@@ -68,19 +67,27 @@ class PlaybackService : MediaSessionService() {
      * Binder, Media3 strips the item's `localConfiguration` (its URI); only [MediaItem.requestMetadata]
      * survives the trip. Without a URI, [DefaultMediaSourceFactory] cannot build a source and playback
      * silently fails. This callback rebuilds each item's URI from the [PlaybackRequest] carried in its
-     * request metadata before the player receives it.
+     * request metadata before the player receives it. It also records the resolved
+     * [PlaybackRequest] on [BackendDataSourceFactory.currentRequest] (on this application thread) so
+     * the data source factory can pick the right backend without touching the player off-thread.
      */
-    private object MediaItemResolvingCallback : MediaSession.Callback {
+    private class MediaItemResolvingCallback(
+        private val dataSourceFactory: BackendDataSourceFactory,
+    ) : MediaSession.Callback {
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
             val resolved = mediaItems.mapTo(ArrayList(mediaItems.size)) { item ->
+                val request = PlaybackRequest.fromBundle(item.requestMetadata.extras)
+                if (request != null) {
+                    dataSourceFactory.currentRequest = request
+                }
                 if (item.localConfiguration != null) {
                     item
                 } else {
-                    PlaybackRequest.fromBundle(item.requestMetadata.extras)?.toMediaItem() ?: item
+                    request?.toMediaItem() ?: item
                 }
             }
             return Futures.immediateFuture(resolved)
