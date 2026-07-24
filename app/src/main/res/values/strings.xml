@@ -70,6 +70,7 @@
 
     <!-- Errors -->
     <string name="error_network">Network error. Check the server URL and your connection.</string>
+    <string name="error_network_detail">Network error: %1$s. Check the server URL and your connection.</string>
     <string name="error_auth">Authentication failed. Check your username and password.</string>
     <string name="error_generic">Something went wrong: %1$s</string>
 </resources>

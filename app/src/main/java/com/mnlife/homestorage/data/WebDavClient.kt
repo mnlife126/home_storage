@@ -1,5 +1,6 @@
 package com.mnlife.homestorage.data
 
+import android.util.Log
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
@@ -70,16 +71,45 @@ class WebDavClient(
                 }
                 PropfindParser.parse(body, requestPath)
                     .map { it.copy(href = WebDavUrls.resolveHref(url, it.href)) }
+                    .also { Log.d(TAG, "PROPFIND $url -> ${it.size} entr(y/ies)") }
             }
         }
 
     companion object {
+        private const val TAG = "WebDavClient"
+
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(0, TimeUnit.SECONDS)
             .followRedirects(true)
+            .addInterceptor(loggingInterceptor())
             .build()
+
+        /**
+         * Lightweight interceptor that logs each request, its response code/timing, and — crucially
+         * for diagnosing connection problems — the exact exception when a call fails (for example
+         * "Cleartext HTTP traffic to ... not permitted", DNS failures, or connection refused).
+         */
+        private fun loggingInterceptor() = okhttp3.Interceptor { chain ->
+            val request = chain.request()
+            Log.d(TAG, "→ ${request.method} ${request.url}")
+            val startNanos = System.nanoTime()
+            try {
+                val response = chain.proceed(request)
+                val tookMs = (System.nanoTime() - startNanos) / 1_000_000
+                Log.d(TAG, "← ${response.code} ${request.method} ${request.url} (${tookMs}ms)")
+                response
+            } catch (e: IOException) {
+                Log.w(
+                    TAG,
+                    "✗ ${request.method} ${request.url} failed: " +
+                        "${e.javaClass.simpleName}: ${e.message}",
+                    e,
+                )
+                throw e
+            }
+        }
     }
 
     /**
