@@ -21,8 +21,10 @@ or Round Sync's full rclone feature set).
 - **Unified file browser** — folder navigation with breadcrumbs, sorting (name / size / modified),
   search, and a file-details sheet. File-type icons for video, audio, images, documents, archives.
 - **Built-in playback** — tapping a media file (or its play button) opens the app's own Media3
-  player. The stream is fetched straight from WebDAV, with credentials attached as an
-  `Authorization` header (never embedded in the URL).
+  player. Audio files open a dedicated, polished **"Now Playing"** screen (album art, title/artist,
+  scrubbable progress bar and transport controls) while video uses the full-screen player. The
+  stream is fetched straight from WebDAV, with credentials attached as an `Authorization` header
+  (never embedded in the URL).
 - **Built-in transfers / sync** — download a single file or a whole folder (recursively) to the
   device's `Downloads/HomeStorage`, and upload local files into the current WebDAV folder. Progress
   is shown live in the browser. On Android 10+ downloads use `MediaStore` so no storage permission

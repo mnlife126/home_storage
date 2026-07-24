@@ -9,10 +9,10 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.mnlife.homestorage.data.WebDavFile
+import com.mnlife.homestorage.data.StorageFile
 import com.mnlife.homestorage.util.FileTypes
 
-fun iconFor(file: WebDavFile): ImageVector = when (FileTypes.kindOf(file)) {
+fun iconFor(file: StorageFile): ImageVector = when (FileTypes.kindOf(file)) {
     FileTypes.Kind.FOLDER -> Icons.Filled.Folder
     FileTypes.Kind.VIDEO -> Icons.Filled.Movie
     FileTypes.Kind.AUDIO -> Icons.Filled.AudioFile

@@ -7,10 +7,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import com.mnlife.homestorage.data.Account
-import com.mnlife.homestorage.data.WebDavClient
-import com.mnlife.homestorage.data.WebDavFile
-import com.mnlife.homestorage.data.streamingRequestBody
+import com.mnlife.homestorage.data.StorageFile
+import com.mnlife.homestorage.data.storage.StorageProvider
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -46,29 +44,29 @@ data class Transfer(
 }
 
 /**
- * Performs WebDAV file transfers entirely inside the app (replacing the need for an external sync
- * app such as Round Sync): download files/folders to the device's Downloads and upload local files
- * to the server. Progress is exposed as an observable [StateFlow] of [Transfer]s.
+ * Performs file transfers entirely inside the app (replacing the need for an external sync app such
+ * as Round Sync): download files/folders to the device's Downloads and upload local files to the
+ * active storage backend. Transfers go through a backend-neutral [StorageProvider], so they work
+ * for WebDAV, local and NFS accounts alike. Progress is exposed as an observable [StateFlow].
  */
 object TransferManager {
 
     private const val DOWNLOAD_SUBDIR = "HomeStorage"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val client = WebDavClient()
     private val counter = AtomicLong(0)
 
     private val _transfers = MutableStateFlow<List<Transfer>>(emptyList())
     val transfers: StateFlow<List<Transfer>> = _transfers.asStateFlow()
 
     /** Download a single [file] into Downloads/HomeStorage. */
-    fun downloadFile(context: Context, account: Account, file: WebDavFile) {
+    fun downloadFile(context: Context, provider: StorageProvider, file: StorageFile) {
         val appContext = context.applicationContext
         val id = start(file.name, TransferDirection.DOWNLOAD)
         scope.launch {
             try {
                 saveDownload(appContext, DOWNLOAD_SUBDIR, file.name) { out ->
-                    client.download(file.href, account.username, account.password, out) { c, t ->
+                    provider.download(file.path, out) { c, t ->
                         patch(id) { it.copy(bytes = c, total = t) }
                     }
                 }
@@ -79,13 +77,18 @@ object TransferManager {
         }
     }
 
-    /** Recursively download the folder at [folderUrl] into Downloads/HomeStorage/[folderName]. */
-    fun downloadFolder(context: Context, account: Account, folderUrl: String, folderName: String) {
+    /** Recursively download the folder at [folderPath] into Downloads/HomeStorage/[folderName]. */
+    fun downloadFolder(
+        context: Context,
+        provider: StorageProvider,
+        folderPath: String,
+        folderName: String,
+    ) {
         val appContext = context.applicationContext
         val id = start(folderName, TransferDirection.DOWNLOAD)
         scope.launch {
             try {
-                walkAndDownload(appContext, account, folderUrl, "$DOWNLOAD_SUBDIR/$folderName", id)
+                walkAndDownload(appContext, provider, folderPath, "$DOWNLOAD_SUBDIR/$folderName", id)
                 patch(id) { it.copy(state = TransferState.SUCCESS, name = folderName) }
             } catch (e: Exception) {
                 patch(id) { it.copy(state = TransferState.FAILED, error = e.message) }
@@ -95,19 +98,19 @@ object TransferManager {
 
     private suspend fun walkAndDownload(
         context: Context,
-        account: Account,
-        url: String,
+        provider: StorageProvider,
+        path: String,
         relativeDir: String,
         id: Long,
     ) {
-        val entries = client.list(url, account.username, account.password)
+        val entries = provider.list(path)
         for (entry in entries) {
             if (entry.isDirectory) {
-                walkAndDownload(context, account, entry.href, "$relativeDir/${entry.name}", id)
+                walkAndDownload(context, provider, entry.path, "$relativeDir/${entry.name}", id)
             } else {
                 patch(id) { it.copy(name = entry.name) }
                 saveDownload(context, relativeDir, entry.name) { out ->
-                    client.download(entry.href, account.username, account.password, out) { c, t ->
+                    provider.download(entry.path, out) { c, t ->
                         patch(id) { it.copy(bytes = c, total = t) }
                     }
                 }
@@ -115,8 +118,13 @@ object TransferManager {
         }
     }
 
-    /** Upload the content at [localUri] into the WebDAV collection [targetFolderUrl]. */
-    fun uploadFile(context: Context, account: Account, targetFolderUrl: String, localUri: Uri) {
+    /** Upload the content at [localUri] into the collection [targetFolderPath]. */
+    fun uploadFile(
+        context: Context,
+        provider: StorageProvider,
+        targetFolderPath: String,
+        localUri: Uri,
+    ) {
         val appContext = context.applicationContext
         val name = displayName(appContext, localUri) ?: "upload"
         val id = start(name, TransferDirection.UPLOAD)
@@ -125,14 +133,13 @@ object TransferManager {
             try {
                 val resolver = appContext.contentResolver
                 val mime = resolver.getType(localUri)
-                val putUrl = joinUrl(targetFolderUrl, name)
 
                 var size = fileSize(appContext, localUri)
-                val provider: () -> java.io.InputStream
+                val streamProvider: () -> java.io.InputStream
                 if (size < 0) {
-                    // The content provider didn't report a size. Buffer to a temp file so we can
-                    // send a definite Content-Length; WebDAV servers that reject chunked uploads
-                    // require it.
+                    // The content provider didn't report a size. Buffer to a temp file so backends
+                    // that need a definite length (e.g. WebDAV servers rejecting chunked uploads)
+                    // can still send Content-Length.
                     val temp = File.createTempFile("upload", null, appContext.cacheDir)
                     (resolver.openInputStream(localUri)
                         ?: throw IOException("Cannot open selected file")).use { input ->
@@ -140,16 +147,15 @@ object TransferManager {
                     }
                     tempFile = temp
                     size = temp.length()
-                    provider = { FileInputStream(temp) }
+                    streamProvider = { FileInputStream(temp) }
                 } else {
-                    provider = {
+                    streamProvider = {
                         resolver.openInputStream(localUri)
                             ?: throw IOException("Cannot open selected file")
                     }
                 }
 
-                val body = streamingRequestBody(mime, size, provider)
-                client.upload(putUrl, account.username, account.password, mime, body)
+                provider.upload(targetFolderPath, name, mime, size, streamProvider)
                 patch(id) { it.copy(state = TransferState.SUCCESS) }
             } catch (e: Exception) {
                 patch(id) { it.copy(state = TransferState.FAILED, error = e.message) }
@@ -218,11 +224,6 @@ object TransferManager {
             }
             FileOutputStream(File(dir, name)).use { write(it) }
         }
-    }
-
-    private fun joinUrl(folderUrl: String, name: String): String {
-        val base = if (folderUrl.endsWith("/")) folderUrl else "$folderUrl/"
-        return base + Uri.encode(name)
     }
 
     private fun displayName(context: Context, uri: Uri): String? {

@@ -18,9 +18,32 @@
     <string name="account_username">Username</string>
     <string name="account_password">Password</string>
     <string name="account_url_hint">https://example.com/dav/</string>
-    <string name="no_accounts">No accounts yet. Tap + to add a WebDAV connection.</string>
+    <string name="no_accounts">No accounts yet. Tap + to add a storage connection.</string>
     <string name="account_saved">Account saved</string>
     <string name="invalid_url">Please enter a valid http(s) URL</string>
+
+    <!-- Storage types -->
+    <string name="storage_type">Storage type</string>
+    <string name="storage_type_webdav">WebDAV</string>
+    <string name="storage_type_local">Local files</string>
+    <string name="storage_type_nfs">NFS</string>
+
+    <!-- Local (Storage Access Framework) -->
+    <string name="account_folder">Folder</string>
+    <string name="choose_folder">Choose folder</string>
+    <string name="change_folder">Change folder</string>
+    <string name="no_folder_selected">No folder selected</string>
+    <string name="invalid_folder">Please choose a folder</string>
+
+    <!-- NFS -->
+    <string name="account_host">Host</string>
+    <string name="account_host_hint">192.168.1.10</string>
+    <string name="account_export">Export path</string>
+    <string name="account_export_hint">/volume1/media</string>
+    <string name="account_uid">User ID (uid)</string>
+    <string name="account_gid">Group ID (gid)</string>
+    <string name="invalid_host">Please enter a host</string>
+    <string name="invalid_export">Please enter an export path</string>
 
     <!-- Browser -->
     <string name="empty_folder">This folder is empty</string>
@@ -40,6 +63,16 @@
     <string name="play">Play</string>
     <string name="play_with">Play with…</string>
     <string name="no_player">Could not start playback</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_rewind">Rewind 10 seconds</string>
+    <string name="player_forward">Forward 10 seconds</string>
+    <string name="player_repeat">Repeat mode</string>
+    <string name="player_speed">Playback speed</string>
+    <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_show_lyrics">Lyrics</string>
+    <string name="sleep_off">Off</string>
+    <string name="sleep_minutes">%1$d min</string>
+    <string name="sleep_remaining">Sleeping in %1$s</string>
 
     <!-- Transfers (built-in download / upload / sync) -->
     <string name="download_file">Download</string>
@@ -73,4 +106,10 @@
     <string name="error_network_detail">Network error: %1$s. Check the server URL and your connection.</string>
     <string name="error_auth">Authentication failed. Check your username and password.</string>
     <string name="error_generic">Something went wrong: %1$s</string>
+
+    <!-- Document viewer / editor -->
+    <string name="document_save">Save</string>
+    <string name="document_saved">Saved</string>
+    <string name="document_save_failed">Could not save the document</string>
+    <string name="document_load_failed">Could not open the document</string>
 </resources>

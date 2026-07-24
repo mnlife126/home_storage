@@ -39,9 +39,14 @@ class AccountStore private constructor(private val prefs: SharedPreferences) {
                 JSONObject()
                     .put(KEY_ID, a.id)
                     .put(KEY_LABEL, a.label)
+                    .put(KEY_TYPE, a.type.name)
                     .put(KEY_URL, a.baseUrl)
                     .put(KEY_USER, a.username)
                     .put(KEY_PASS, a.password)
+                    .put(KEY_HOST, a.host)
+                    .put(KEY_EXPORT, a.exportPath)
+                    .put(KEY_UID, a.uid)
+                    .put(KEY_GID, a.gid)
             )
         }
         prefs.edit().putString(KEY_ACCOUNTS, array.toString()).apply()
@@ -59,9 +64,15 @@ class AccountStore private constructor(private val prefs: SharedPreferences) {
                         Account(
                             id = obj.getString(KEY_ID),
                             label = obj.optString(KEY_LABEL),
+                            // Missing type on older entries defaults to WEBDAV (migration).
+                            type = StorageType.fromName(obj.optString(KEY_TYPE, null)),
                             baseUrl = obj.optString(KEY_URL),
                             username = obj.optString(KEY_USER),
                             password = obj.optString(KEY_PASS),
+                            host = obj.optString(KEY_HOST),
+                            exportPath = obj.optString(KEY_EXPORT),
+                            uid = obj.optInt(KEY_UID, 0),
+                            gid = obj.optInt(KEY_GID, 0),
                         )
                     )
                 }
@@ -76,9 +87,14 @@ class AccountStore private constructor(private val prefs: SharedPreferences) {
         private const val KEY_ACCOUNTS = "accounts"
         private const val KEY_ID = "id"
         private const val KEY_LABEL = "label"
+        private const val KEY_TYPE = "type"
         private const val KEY_URL = "url"
         private const val KEY_USER = "user"
         private const val KEY_PASS = "pass"
+        private const val KEY_HOST = "host"
+        private const val KEY_EXPORT = "export"
+        private const val KEY_UID = "uid"
+        private const val KEY_GID = "gid"
 
         @Volatile
         private var instance: AccountStore? = null

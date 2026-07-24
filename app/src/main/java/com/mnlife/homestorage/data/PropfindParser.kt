@@ -39,7 +39,7 @@ object PropfindParser {
      * @return The list of entries, with the requested collection itself removed when [requestPath]
      *   is provided.
      */
-    fun parse(xml: String, requestPath: String? = null): List<WebDavFile> {
+    fun parse(xml: String, requestPath: String? = null): List<StorageFile> {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             // Harden against XXE — this XML comes from a remote server.
@@ -65,13 +65,13 @@ object PropfindParser {
         }
 
         val normalizedRequest = requestPath?.let { normalizePath(it) }
-        val result = mutableListOf<WebDavFile>()
+        val result = mutableListOf<StorageFile>()
 
         val responses = doc.getElementsByTagNameNS("*", "response")
         for (i in 0 until responses.length) {
             val response = responses.item(i) as? Element ?: continue
             val file = parseResponse(response) ?: continue
-            if (normalizedRequest != null && normalizePath(pathOf(file.href)) == normalizedRequest) {
+            if (normalizedRequest != null && normalizePath(pathOf(file.path)) == normalizedRequest) {
                 // Skip the collection itself.
                 continue
             }
@@ -108,7 +108,7 @@ object PropfindParser {
             cause,
         )
 
-    private fun parseResponse(response: Element): WebDavFile? {
+    private fun parseResponse(response: Element): StorageFile? {
         val href = firstChildText(response, "href")?.trim() ?: return null
 
         var isDirectory = false
@@ -136,8 +136,8 @@ object PropfindParser {
         }
 
         val name = displayName ?: nameFromHref(href)
-        return WebDavFile(
-            href = href,
+        return StorageFile(
+            path = href,
             name = name,
             isDirectory = isDirectory,
             size = if (isDirectory) null else size,
