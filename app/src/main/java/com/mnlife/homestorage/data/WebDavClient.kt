@@ -97,7 +97,7 @@ class WebDavClient(
 
     private fun looksLikeHtml(contentType: String?, body: String): Boolean {
         if (contentType != null && contentType.contains("html", ignoreCase = true)) return true
-        val head = body.trimStart().take(64).lowercase()
+        val head = body.trimStart().take(512).lowercase()
         return head.startsWith("<!doctype html") || head.startsWith("<html")
     }
 
