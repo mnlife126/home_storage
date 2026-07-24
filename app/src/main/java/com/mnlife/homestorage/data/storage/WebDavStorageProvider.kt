@@ -51,6 +51,13 @@ class WebDavStorageProvider(
         return StorageFile(path = if (url.endsWith("/")) url else "$url/", name = name, isDirectory = true)
     }
 
+    override suspend fun writeFile(path: String, contentType: String?, bytes: ByteArray) {
+        val body = streamingRequestBody(contentType, bytes.size.toLong()) {
+            java.io.ByteArrayInputStream(bytes)
+        }
+        client.upload(path, account.username, account.password, contentType, body)
+    }
+
     override fun playbackSource(file: StorageFile): PlaybackSource {
         val auth = if (account.username.isNotEmpty()) {
             Credentials.basic(account.username, account.password)

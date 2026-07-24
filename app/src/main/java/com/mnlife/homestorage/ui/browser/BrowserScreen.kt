@@ -58,6 +58,7 @@ import com.mnlife.homestorage.R
 import com.mnlife.homestorage.data.Account
 import com.mnlife.homestorage.data.StorageFile
 import com.mnlife.homestorage.data.storage.StorageProviders
+import com.mnlife.homestorage.document.DocumentActivity
 import com.mnlife.homestorage.integration.Playback
 import com.mnlife.homestorage.transfer.Transfer
 import com.mnlife.homestorage.transfer.TransferDirection
@@ -212,6 +213,8 @@ fun BrowserScreen(
                                 when {
                                     file.isDirectory -> openFolder(file)
                                     FileTypes.isPlayable(file) -> playOrToast(context, account, file, currentUrl)
+                                    FileTypes.isOpenableDocument(file) ->
+                                        DocumentActivity.start(context, account, file)
                                     else -> detailsFor = file
                                 }
                             },

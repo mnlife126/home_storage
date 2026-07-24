@@ -111,6 +111,21 @@ class NfsStorageProvider(private val account: Account) : StorageProvider {
             StorageFile(path = NfsPaths.join(folderPath, name), name = name, isDirectory = true)
         }
 
+    override suspend fun writeFile(path: String, contentType: String?, bytes: ByteArray) =
+        withContext(Dispatchers.IO) {
+            val c = client()
+            val dirHandle = c.lookupPath(NfsPaths.parentOf(path))
+            // CREATE (unchecked) truncates an existing file, giving overwrite semantics.
+            val fileHandle = c.createFile(dirHandle, NfsPaths.nameOf(path))
+            var offset = 0L
+            while (offset < bytes.size) {
+                val len = minOf(Nfs3Client.IO_CHUNK.toLong(), bytes.size - offset).toInt()
+                val n = c.write(fileHandle, offset, bytes, offset.toInt(), len)
+                if (n <= 0) throw IOException("NFS WRITE returned $n")
+                offset += n
+            }
+        }
+
     override fun playbackSource(file: StorageFile): PlaybackSource = PlaybackSource.Nfs(
         host = account.host,
         export = account.exportPath,
@@ -127,4 +142,14 @@ object NfsPaths {
         val base = parent.trimEnd('/')
         return if (base.isEmpty()) "/$name" else "$base/$name"
     }
+
+    /** The parent directory of [path] (the export root "/" for a top-level entry). */
+    fun parentOf(path: String): String {
+        val trimmed = path.trimEnd('/')
+        val slash = trimmed.lastIndexOf('/')
+        return if (slash <= 0) "/" else trimmed.substring(0, slash)
+    }
+
+    /** The final path segment (file or directory name) of [path]. */
+    fun nameOf(path: String): String = path.trimEnd('/').substringAfterLast('/')
 }

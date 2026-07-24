@@ -106,4 +106,10 @@
     <string name="error_network_detail">Network error: %1$s. Check the server URL and your connection.</string>
     <string name="error_auth">Authentication failed. Check your username and password.</string>
     <string name="error_generic">Something went wrong: %1$s</string>
+
+    <!-- Document viewer / editor -->
+    <string name="document_save">Save</string>
+    <string name="document_saved">Saved</string>
+    <string name="document_save_failed">Could not save the document</string>
+    <string name="document_load_failed">Could not open the document</string>
 </resources>

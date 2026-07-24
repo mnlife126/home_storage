@@ -69,6 +69,12 @@ interface StorageProvider {
     /** Create a child collection named [name] under [folderPath] and return it. */
     suspend fun makeDirectory(folderPath: String, name: String): StorageFile
 
+    /**
+     * Overwrite the file identified by [path] with [bytes] (truncating any existing content). Used
+     * by the built-in text editor to save changes back to the backend.
+     */
+    suspend fun writeFile(path: String, contentType: String?, bytes: ByteArray)
+
     /** Describe how [file] should be played by the built-in player. */
     fun playbackSource(file: StorageFile): PlaybackSource
 }

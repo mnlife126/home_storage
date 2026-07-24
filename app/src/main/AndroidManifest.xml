@@ -56,6 +56,12 @@
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.HomeStorage" />
 
+        <activity
+            android:name=".document.DocumentActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:theme="@style/Theme.HomeStorage" />
+
         <!-- Foreground media service so audio keeps playing in the background. -->
         <service
             android:name=".player.PlaybackService"

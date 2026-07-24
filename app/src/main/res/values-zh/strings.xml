@@ -100,4 +100,10 @@
     <string name="error_network_detail">网络错误：%1$s。请检查服务器地址和网络连接。</string>
     <string name="error_auth">身份验证失败。请检查用户名和密码。</string>
     <string name="error_generic">发生错误：%1$s</string>
+
+    <!-- 文档查看 / 编辑 -->
+    <string name="document_save">保存</string>
+    <string name="document_saved">已保存</string>
+    <string name="document_save_failed">无法保存文档</string>
+    <string name="document_load_failed">无法打开文档</string>
 </resources>

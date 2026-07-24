@@ -130,6 +130,16 @@ class LocalStorageProvider(
             )
         }
 
+    override suspend fun writeFile(path: String, contentType: String?, bytes: ByteArray) =
+        withContext(Dispatchers.IO) {
+            val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, path)
+            // "wt" truncates existing content before writing.
+            (resolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot open $uri")).use {
+                it.write(bytes)
+                it.flush()
+            }
+        }
+
     override fun playbackSource(file: StorageFile): PlaybackSource {
         val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, file.path)
         return PlaybackSource.ContentUri(uri.toString())

@@ -21,6 +21,13 @@ object FileTypes {
         "zip", "rar", "7z", "tar", "gz", "bz2", "xz"
     )
 
+    /** Extensions we can open in the built-in plain-text editor. */
+    private val textExt = setOf(
+        "txt", "md", "markdown", "log", "csv", "tsv", "json", "xml", "yaml", "yml",
+        "ini", "conf", "cfg", "properties", "html", "htm", "css", "js", "ts", "kt",
+        "kts", "java", "py", "rb", "go", "rs", "c", "h", "cpp", "sh", "sql", "gradle",
+    )
+
     enum class Kind { FOLDER, VIDEO, AUDIO, IMAGE, DOCUMENT, ARCHIVE, OTHER }
 
     fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()
@@ -39,6 +46,17 @@ object FileTypes {
 
     fun isPlayable(file: StorageFile): Boolean =
         kindOf(file) == Kind.VIDEO || kindOf(file) == Kind.AUDIO
+
+    /** Whether [file] is a PDF the built-in viewer can render. */
+    fun isPdf(file: StorageFile): Boolean =
+        !file.isDirectory && extensionOf(file.name) == "pdf"
+
+    /** Whether [file] can be opened in the built-in plain-text editor. */
+    fun isEditableText(file: StorageFile): Boolean =
+        !file.isDirectory && extensionOf(file.name) in textExt
+
+    /** Whether the built-in document viewer/editor can open [file] (PDF or editable text). */
+    fun isOpenableDocument(file: StorageFile): Boolean = isPdf(file) || isEditableText(file)
 
     /** Best-effort MIME type for an Intent, falling back to a wildcard by kind. */
     fun mimeType(file: StorageFile): String {
