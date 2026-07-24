@@ -71,7 +71,7 @@ class WebDavClient(
                 }
                 PropfindParser.parse(body, requestPath)
                     .map { it.copy(href = WebDavUrls.resolveHref(url, it.href)) }
-                    .also { Log.d(TAG, "PROPFIND $url -> ${it.size} ent(y/ies)") }
+                    .also { Log.d(TAG, "PROPFIND $url -> ${it.size} entr(y/ies)") }
             }
         }
 
