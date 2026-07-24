@@ -53,6 +53,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.util.Locale
 
+/** How often the current playback position is polled to update the progress bar, in ms. */
+private const val POSITION_UPDATE_INTERVAL_MS = 500L
+
 /**
  * A polished "Now Playing" screen shown when the streamed media is audio. It observes [player]
  * directly (title/artist/artwork come from the container metadata when available) and offers a
@@ -101,7 +104,7 @@ fun NowPlayingScreen(
                 val d = player.duration
                 if (d > 0) duration = d
             }
-            delay(500)
+            delay(POSITION_UPDATE_INTERVAL_MS)
         }
     }
 
@@ -254,8 +257,9 @@ fun NowPlayingScreen(
 
                 IconButton(
                     onClick = {
-                        val end = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
-                        player.seekTo((player.currentPosition + 10_000).coerceAtMost(end))
+                        val known = player.duration.takeIf { it > 0 }
+                        val target = player.currentPosition + 10_000
+                        player.seekTo(if (known != null) target.coerceAtMost(known) else target)
                     },
                     modifier = Modifier.size(56.dp),
                 ) {
