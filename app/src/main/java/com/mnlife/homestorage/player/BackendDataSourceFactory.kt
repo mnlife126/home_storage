@@ -1,7 +1,6 @@
 package com.mnlife.homestorage.player
 
 import android.content.Context
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
@@ -16,6 +15,11 @@ import okhttp3.OkHttpClient
  *  - [PlaybackRequest.SOURCE_HTTP]: OkHttp with an optional `Authorization` header (WebDAV).
  *  - [PlaybackRequest.SOURCE_NFS]: the app's [NfsDataSource].
  *  - anything else (`content://` / `file://`): the platform [DefaultDataSource].
+ *
+ * The current request is read from [currentRequest], which [PlaybackService] sets on the
+ * application thread while resolving media items. [createDataSource] runs on ExoPlayer's playback
+ * thread, so it must not touch the [androidx.media3.common.Player] directly (that would throw a
+ * "wrong thread" error and silently fail every stream) — hence the [Volatile] hand-off instead.
  */
 @UnstableApi
 class BackendDataSourceFactory(context: Context) : DataSource.Factory {
@@ -24,11 +28,13 @@ class BackendDataSourceFactory(context: Context) : DataSource.Factory {
     private val defaultFactory = DefaultDataSource.Factory(appContext)
     private val httpClient by lazy { OkHttpClient() }
 
-    /** Set to the owning player after it is built; used to read the current item's request. */
-    var player: Player? = null
+    /** The request for the item currently being prepared; set on the app thread, read on the
+     * playback thread. */
+    @Volatile
+    var currentRequest: PlaybackRequest? = null
 
     override fun createDataSource(): DataSource {
-        val request = PlaybackRequest.fromBundle(player?.currentMediaItem?.requestMetadata?.extras)
+        val request = currentRequest
         return when (request?.sourceType) {
             PlaybackRequest.SOURCE_HTTP -> {
                 val factory = OkHttpDataSource.Factory(httpClient)
