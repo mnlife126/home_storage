@@ -18,6 +18,12 @@ import okio.source
 class WebDavAuthException(message: String) : IOException(message)
 
 /**
+ * Thrown when the server responded successfully but its body is not a valid WebDAV multistatus
+ * response (for example an HTML page returned by a NAS web UI instead of a WebDAV endpoint).
+ */
+class WebDavResponseException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/**
  * A very small WebDAV client built on OkHttp. Supports the operations the browser needs:
  * listing a collection via PROPFIND and building download/stream URLs.
  */
@@ -63,17 +69,42 @@ class WebDavClient(
                     !response.isSuccessful ->
                         throw IOException("Unexpected HTTP ${response.code}")
                 }
+                val contentType = response.header("Content-Type")
                 val body = response.body?.string().orEmpty()
                 val requestPath = try {
                     java.net.URI(url).path
                 } catch (_: Exception) {
                     null
                 }
-                PropfindParser.parse(body, requestPath)
-                    .map { it.copy(href = WebDavUrls.resolveHref(url, it.href)) }
-                    .also { Log.d(TAG, "PROPFIND $url -> ${it.size} entr(y/ies)") }
+                // A successful (2xx) response whose body is HTML rather than WebDAV XML almost
+                // always means the request reached a web UI / login page / reverse proxy instead of
+                // a real WebDAV endpoint (a plain PROPFIND to a WebDAV server returns a 207
+                // multistatus, never an HTML page). Detect this early and surface the HTTP status
+                // and Content-Type so the cause is visible instead of a cryptic XML parser error.
+                if (looksLikeHtml(contentType, body)) {
+                    throw WebDavResponseException(nonWebDavMessage(response.code, contentType))
+                }
+                try {
+                    PropfindParser.parse(body, requestPath)
+                        .map { it.copy(href = WebDavUrls.resolveHref(url, it.href)) }
+                        .also { Log.d(TAG, "PROPFIND $url -> ${it.size} entr(y/ies)") }
+                } catch (e: WebDavResponseException) {
+                    // Enrich the parser's generic message with the HTTP status and Content-Type.
+                    throw WebDavResponseException(nonWebDavMessage(response.code, contentType), e)
+                }
             }
         }
+
+    private fun looksLikeHtml(contentType: String?, body: String): Boolean {
+        if (contentType != null && contentType.contains("html", ignoreCase = true)) return true
+        val head = body.trimStart().take(512).lowercase()
+        return head.startsWith("<!doctype html") || head.startsWith("<html")
+    }
+
+    private fun nonWebDavMessage(code: Int, contentType: String?): String =
+        "The server did not return a valid WebDAV response (HTTP $code" +
+            (contentType?.let { ", Content-Type: $it" } ?: "") +
+            "). Make sure the URL points to a WebDAV endpoint (not a web page or reverse proxy)."
 
     companion object {
         private const val TAG = "WebDavClient"
