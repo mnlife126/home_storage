@@ -230,6 +230,7 @@ class WebDavClient(
                 if (response.code == 401 || response.code == 403) {
                     throw WebDavAuthException("HTTP ${response.code}")
                 }
+                // 404 means the resource is already gone; treat DELETE as idempotent and succeed.
                 if (!response.isSuccessful && response.code != 404) {
                     throw IOException("Unexpected HTTP ${response.code}")
                 }

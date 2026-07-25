@@ -138,7 +138,6 @@ class LocalStorageProvider(
             if (!DocumentsContract.deleteDocument(resolver, uri)) {
                 throw IOException("Cannot delete ${file.name}")
             }
-            Unit
         }
 
     override suspend fun rename(
