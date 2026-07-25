@@ -4,6 +4,7 @@ import com.mnlife.homestorage.data.Account
 import com.mnlife.homestorage.data.StorageFile
 import com.mnlife.homestorage.data.storage.nfs.Nfs3Client
 import com.mnlife.homestorage.data.storage.nfs.RpcAuth
+import com.mnlife.homestorage.data.storage.nfs.RpcException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -26,9 +27,20 @@ class NfsStorageProvider(private val account: Account) : StorageProvider {
     private fun client(): Nfs3Client {
         connected?.let { return it }
         return synchronized(connectLock) {
-            connected ?: Nfs3Client(account.host, account.exportPath, auth)
-                .also { it.connect() }
-                .also { connected = it }
+            connected ?: try {
+                Nfs3Client(account.host, account.exportPath, auth)
+                    .also { it.connect() }
+                    .also { connected = it }
+            } catch (e: RpcException) {
+                // RpcException already contains detailed debug info
+                throw IOException("NFS connection failed: ${e.message}", e)
+            } catch (e: Exception) {
+                throw IOException(
+                    "NFS connection error for ${account.host}:${account.exportPath} " +
+                    "(uid=${account.uid}, gid=${account.gid}): ${e.message}",
+                    e
+                )
+            }
         }
     }
 

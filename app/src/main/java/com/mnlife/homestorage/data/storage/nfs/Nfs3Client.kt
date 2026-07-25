@@ -71,8 +71,46 @@ class Nfs3Client(
         val args = XdrWriter().string(dir).toByteArray()
         val r = mount.call(MOUNT_PROG, MOUNT_VERS, MOUNT_MNT, args)
         val status = r.int()
-        if (status != 0) throw RpcException("MOUNT failed for $dir (status=$status)")
+        if (status != 0) {
+            val errorDetail = getStatusErrorMessage(status)
+            val debugInfo = buildDebugInfo(dir)
+            throw RpcException(
+                "MOUNT failed for $dir (status=$status)\n" +
+                "$errorDetail\n" +
+                "$debugInfo"
+            )
+        }
         return r.opaque() // nfs_fh3
+    }
+
+    private fun getStatusErrorMessage(status: Int): String {
+        return when (status) {
+            13 -> "❌ Status 13 (EACCES - Permission Denied)\n" +
+                  "   Possible causes:\n" +
+                  "   • NFS server has 'root_squash' enabled (uid=0 rejected)\n" +
+                  "   • Client IP not in server's allowed list (check /etc/exports)\n" +
+                  "   • Client uid/gid (${auth.uid}/${auth.gid}) not authorized"
+            2 -> "❌ Status 2 (ENOENT - Export Not Found)\n" +
+                 "   Check that the export path exists and is correctly spelled"
+            5 -> "❌ Status 5 (EIO - I/O Error)\n" +
+                 "   Check NFS server logs: journalctl -u nfs-server"
+            else -> "❌ Status $status - Check NFS server documentation and logs"
+        }
+    }
+
+    private fun buildDebugInfo(dir: String): String {
+        return "Debug Info:\n" +
+               "   Server: $host\n" +
+               "   Export: $dir\n" +
+               "   Auth UID: ${auth.uid}\n" +
+               "   Auth GID: ${auth.gid}\n" +
+               "   Machine: ${auth.machineName}\n" +
+               "\n" +
+               "Quick Fix:\n" +
+               "   1. On the NFS server, check /etc/exports contains:\n" +
+               "      $dir <client-ip>(rw,sync,no_root_squash,no_subtree_check)\n" +
+               "   2. Run: sudo exportfs -ra\n" +
+               "   3. Or in the app, try different uid/gid values (e.g., 1000)"
     }
 
     private fun nfs(): RpcClient = nfs ?: throw IOException("NFS client not connected")
