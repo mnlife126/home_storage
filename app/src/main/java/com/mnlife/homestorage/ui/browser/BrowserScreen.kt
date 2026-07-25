@@ -212,13 +212,14 @@ fun BrowserScreen(
                             onClick = {
                                 when {
                                     file.isDirectory -> openFolder(file)
-                                    FileTypes.isPlayable(file) -> playOrToast(context, account, file, currentUrl)
+                                    FileTypes.isPlayable(file) ->
+                                        playOrToast(context, account, file, currentUrl, state.visibleFiles)
                                     FileTypes.isOpenableDocument(file) ->
                                         DocumentActivity.start(context, account, file)
                                     else -> detailsFor = file
                                 }
                             },
-                            onPlay = { playOrToast(context, account, file, currentUrl) },
+                            onPlay = { playOrToast(context, account, file, currentUrl, state.visibleFiles) },
                         )
                     }
                 }
@@ -304,8 +305,9 @@ private fun playOrToast(
     account: Account,
     file: StorageFile,
     folderPath: String,
+    siblings: List<StorageFile>,
 ) {
-    if (!Playback.play(context, account, file, folderPath)) {
+    if (!Playback.play(context, account, file, folderPath, siblings)) {
         Toast.makeText(context, R.string.no_player, Toast.LENGTH_SHORT).show()
     }
 }

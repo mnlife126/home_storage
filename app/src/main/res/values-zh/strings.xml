@@ -66,6 +66,7 @@
     <string name="player_speed">播放速度</string>
     <string name="player_sleep_timer">定时关闭</string>
     <string name="player_show_lyrics">歌词</string>
+    <string name="player_playlist">播放列表</string>
     <string name="sleep_off">关闭</string>
     <string name="sleep_minutes">%1$d 分钟</string>
     <string name="sleep_remaining">%1$s 后停止播放</string>

@@ -70,6 +70,7 @@
     <string name="player_speed">Playback speed</string>
     <string name="player_sleep_timer">Sleep timer</string>
     <string name="player_show_lyrics">Lyrics</string>
+    <string name="player_playlist">Playlist</string>
     <string name="sleep_off">Off</string>
     <string name="sleep_minutes">%1$d min</string>
     <string name="sleep_remaining">Sleeping in %1$s</string>

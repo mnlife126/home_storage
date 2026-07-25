@@ -23,6 +23,9 @@ object Playback {
      *
      * @param folderPath the backend path of the folder [file] lives in, used to locate a sibling
      *   `.lrc` lyrics file (optional).
+     * @param siblings the files shown in the same folder; the playable ones (audio/video) become a
+     *   playlist so playback can advance through and loop over the whole directory. When omitted or
+     *   empty, only [file] is played.
      * @return true if the player was launched.
      */
     fun play(
@@ -30,10 +33,41 @@ object Playback {
         account: Account,
         file: StorageFile,
         folderPath: String? = null,
+        siblings: List<StorageFile> = emptyList(),
     ): Boolean {
-        val source = StorageProviders.create(context, account).playbackSource(file)
+        val provider = StorageProviders.create(context, account)
+
+        // Playlist = every playable file in the folder, keeping the displayed order; fall back to
+        // just the tapped file when no sibling list is provided.
+        val playable = siblings.filter { FileTypes.isPlayable(it) }
+        val playlistFiles = if (playable.any { it.path == file.path }) playable else listOf(file)
+        val startIndex = playlistFiles.indexOfFirst { it.path == file.path }.coerceAtLeast(0)
+
+        val requests = playlistFiles.map { requestFor(provider, it) }
+
+        val intent = PlaybackRequest
+            .intentForPlaylist(context, PlayerActivity::class.java, requests, startIndex)
+            .apply {
+                putExtra(PlayerActivity.EXTRA_ACCOUNT_ID, account.id)
+                putExtra(PlayerActivity.EXTRA_FOLDER_PATH, folderPath)
+                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Turn a single [file] into a backend-neutral [PlaybackRequest]. */
+    private fun requestFor(
+        provider: com.mnlife.homestorage.data.storage.StorageProvider,
+        file: StorageFile,
+    ): PlaybackRequest {
+        val source = provider.playbackSource(file)
         val isAudio = FileTypes.kindOf(file) == FileTypes.Kind.AUDIO
-        val request = when (source) {
+        return when (source) {
             is PlaybackSource.Http -> PlaybackRequest(
                 sourceType = PlaybackRequest.SOURCE_HTTP,
                 title = file.name,
@@ -59,18 +93,6 @@ object Playback {
                 uid = source.uid,
                 gid = source.gid,
             )
-        }
-
-        val intent = PlaybackRequest.intentFor(context, PlayerActivity::class.java, request).apply {
-            putExtra(PlayerActivity.EXTRA_ACCOUNT_ID, account.id)
-            putExtra(PlayerActivity.EXTRA_FOLDER_PATH, folderPath)
-            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        return try {
-            context.startActivity(intent)
-            true
-        } catch (_: Exception) {
-            false
         }
     }
 }

@@ -67,9 +67,10 @@ class PlaybackService : MediaSessionService() {
      * Binder, Media3 strips the item's `localConfiguration` (its URI); only [MediaItem.requestMetadata]
      * survives the trip. Without a URI, [DefaultMediaSourceFactory] cannot build a source and playback
      * silently fails. This callback rebuilds each item's URI from the [PlaybackRequest] carried in its
-     * request metadata before the player receives it. It also records the resolved
-     * [PlaybackRequest] on [BackendDataSourceFactory.currentRequest] (on this application thread) so
-     * the data source factory can pick the right backend without touching the player off-thread.
+     * request metadata before the player receives it. It also registers each resolved
+     * [PlaybackRequest] with [BackendDataSourceFactory.register] (on this application thread), keyed
+     * by its playback Uri, so the data source factory can later pick the right backend for every
+     * item in a playlist without touching the player off-thread.
      */
     private class MediaItemResolvingCallback(
         private val dataSourceFactory: BackendDataSourceFactory,
@@ -82,7 +83,7 @@ class PlaybackService : MediaSessionService() {
             val resolved = mediaItems.mapTo(ArrayList(mediaItems.size)) { item ->
                 val request = PlaybackRequest.fromBundle(item.requestMetadata.extras)
                 if (request != null) {
-                    dataSourceFactory.currentRequest = request
+                    dataSourceFactory.register(request)
                 }
                 if (item.localConfiguration != null) {
                     item
