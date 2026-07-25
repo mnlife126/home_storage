@@ -93,6 +93,12 @@
     <!-- 传输（内置下载/上传/同步） -->
     <string name="download_file">下载</string>
     <string name="download_folder">下载此文件夹</string>
+    <string name="download_selected">下载所选</string>
+    <string name="select">选择</string>
+    <string name="select_all">全选</string>
+    <string name="clear_selection">取消选择</string>
+    <string name="selected_count">已选择 %1$d 项</string>
+    <string name="open_with">用其他应用打开…</string>
     <string name="upload_file">上传文件</string>
     <string name="download_started">已开始下载 — 保存到 Downloads/HomeStorage</string>
     <string name="upload_started">已开始上传</string>

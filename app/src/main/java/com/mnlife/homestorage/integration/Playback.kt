@@ -69,6 +69,19 @@ object Playback {
      */
     fun playExternal(context: Context, account: Account, file: StorageFile): Boolean {
         val provider = StorageProviders.create(context, account)
+        return openExternal(context, provider, file)
+    }
+
+    /**
+     * Open [file] (resolved through [provider]) with an external app of the user's choice via an
+     * `ACTION_VIEW` chooser. Works for any file type (media, photos, documents…). Returns false when
+     * no external URI is available (e.g. NFS) or no app accepted the intent.
+     */
+    fun openExternal(
+        context: Context,
+        provider: com.mnlife.homestorage.data.storage.StorageProvider,
+        file: StorageFile,
+    ): Boolean {
         val uriString = provider.externalPlaybackUri(file) ?: return false
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(Uri.parse(uriString), FileTypes.mimeType(file))

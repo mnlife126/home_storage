@@ -97,6 +97,12 @@
     <!-- Transfers (built-in download / upload / sync) -->
     <string name="download_file">Download</string>
     <string name="download_folder">Download this folder</string>
+    <string name="download_selected">Download selected</string>
+    <string name="select">Select</string>
+    <string name="select_all">Select all</string>
+    <string name="clear_selection">Clear selection</string>
+    <string name="selected_count">%1$d selected</string>
+    <string name="open_with">Open with…</string>
     <string name="upload_file">Upload a file</string>
     <string name="download_started">Download started — saving to Downloads/HomeStorage</string>
     <string name="upload_started">Upload started</string>

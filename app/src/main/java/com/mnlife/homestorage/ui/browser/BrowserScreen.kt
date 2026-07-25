@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,11 +26,14 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -108,6 +112,24 @@ fun BrowserScreen(
     var deleteTarget by remember { mutableStateOf<StorageFile?>(null) }
     var moveTarget by remember { mutableStateOf<StorageFile?>(null) }
 
+    // Multi-select state: the set of selected file paths and whether selection mode is active.
+    val selectedPaths = remember(account.id) { mutableStateListOf<String>() }
+    var selectionMode by remember { mutableStateOf(false) }
+
+    fun clearSelection() {
+        selectedPaths.clear()
+        selectionMode = false
+    }
+
+    fun toggleSelect(file: StorageFile) {
+        if (selectedPaths.contains(file.path)) {
+            selectedPaths.remove(file.path)
+        } else {
+            selectedPaths.add(file.path)
+        }
+        if (selectedPaths.isEmpty()) selectionMode = false
+    }
+
     // Report the result of a file operation as a toast (success message or the error detail).
     fun report(successMessage: Int, error: Throwable?) {
         val text = if (error == null) {
@@ -131,15 +153,81 @@ fun BrowserScreen(
 
     LaunchedEffect(currentUrl) { viewModel.load(currentUrl) }
 
-    // Intercept back to pop folder navigation before leaving the screen.
-    BackHandler(enabled = crumbs.size > 1) { crumbs.removeAt(crumbs.lastIndex) }
+    // Intercept back to exit selection mode, then pop folder navigation, before leaving the screen.
+    BackHandler(enabled = selectionMode || crumbs.size > 1) {
+        if (selectionMode) clearSelection() else crumbs.removeAt(crumbs.lastIndex)
+    }
 
     fun openFolder(file: StorageFile) {
+        clearSelection()
         crumbs.add(Crumb(file.name, file.path))
+    }
+
+    // Download every selected entry: folders recurse, files download directly.
+    fun downloadSelected() {
+        val chosen = state.visibleFiles.filter { selectedPaths.contains(it.path) }
+        for (item in chosen) {
+            if (item.isDirectory) {
+                TransferManager.downloadFolder(context, provider, item.path, item.name)
+            } else {
+                TransferManager.downloadFile(context, provider, item)
+            }
+        }
+        Toast.makeText(context, R.string.download_started, Toast.LENGTH_SHORT).show()
+        clearSelection()
+    }
+
+    fun openImageOrExternal(file: StorageFile) {
+        if (FileTypes.isViewableImage(file)) {
+            DocumentActivity.start(context, account, file)
+        } else if (!Playback.openExternal(context, provider, file)) {
+            Toast.makeText(context, R.string.no_external_player, Toast.LENGTH_SHORT).show()
+        }
     }
 
     Scaffold(
         topBar = {
+            if (selectionMode) {
+                TopAppBar(
+                    title = {
+                        Text(stringResource(R.string.selected_count, selectedPaths.size))
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { clearSelection() }) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.clear_selection),
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = {
+                            val all = state.visibleFiles.map { it.path }
+                            if (selectedPaths.size == all.size) {
+                                selectedPaths.clear()
+                                selectionMode = false
+                            } else {
+                                selectedPaths.clear()
+                                selectedPaths.addAll(all)
+                            }
+                        }) {
+                            Icon(
+                                Icons.Filled.SelectAll,
+                                contentDescription = stringResource(R.string.select_all),
+                            )
+                        }
+                        IconButton(
+                            enabled = selectedPaths.isNotEmpty(),
+                            onClick = { downloadSelected() },
+                        ) {
+                            Icon(
+                                Icons.Filled.Download,
+                                contentDescription = stringResource(R.string.download_selected),
+                            )
+                        }
+                    },
+                )
+            } else {
             TopAppBar(
                 title = { Text(crumbs.last().name) },
                 navigationIcon = {
@@ -158,6 +246,9 @@ fun BrowserScreen(
                     }
                     IconButton(onClick = { showSort = true }) {
                         Icon(Icons.Filled.Sort, contentDescription = stringResource(R.string.sort))
+                    }
+                    IconButton(onClick = { selectionMode = true }) {
+                        Icon(Icons.Filled.Checklist, contentDescription = stringResource(R.string.select))
                     }
                     IconButton(onClick = { showNewFolder = true }) {
                         Icon(Icons.Filled.CreateNewFolder, contentDescription = stringResource(R.string.new_folder))
@@ -183,6 +274,7 @@ fun BrowserScreen(
                     }
                 },
             )
+            }
         },
     ) { padding ->
         Column(modifier = Modifier
@@ -232,18 +324,31 @@ fun BrowserScreen(
                     items(state.visibleFiles, key = { it.path }) { file ->
                         FileRow(
                             file = file,
+                            selectionMode = selectionMode,
+                            selected = selectedPaths.contains(file.path),
                             onClick = {
+                                if (selectionMode) {
+                                    toggleSelect(file)
+                                    return@FileRow
+                                }
                                 when {
                                     file.isDirectory -> openFolder(file)
                                     FileTypes.isPlayable(file) ->
                                         playOrToast(context, account, file, currentUrl, state.visibleFiles)
+                                    FileTypes.isViewableImage(file) ->
+                                        DocumentActivity.start(context, account, file)
                                     FileTypes.isOpenableDocument(file) ->
                                         DocumentActivity.start(context, account, file)
                                     else -> detailsFor = file
                                 }
                             },
+                            onLongClick = {
+                                selectionMode = true
+                                toggleSelect(file)
+                            },
                             onPlay = { playOrToast(context, account, file, currentUrl, state.visibleFiles) },
                             onPlayExternal = { playExternalOrToast(context, account, file) },
+                            onOpenWith = { openImageOrExternal(file) },
                             onRename = { renameTarget = file },
                             onMove = { moveTarget = file },
                             onDelete = { deleteTarget = file },
@@ -436,13 +541,17 @@ private fun playOrToast(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun FileRow(
     file: StorageFile,
+    selectionMode: Boolean,
+    selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onPlay: () -> Unit,
     onPlayExternal: () -> Unit,
+    onOpenWith: () -> Unit,
     onRename: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
@@ -453,8 +562,14 @@ private fun FileRow(
     ListItem(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        leadingContent = { Icon(iconFor(file), contentDescription = null) },
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        leadingContent = {
+            if (selectionMode) {
+                Checkbox(checked = selected, onCheckedChange = { onClick() })
+            } else {
+                Icon(iconFor(file), contentDescription = null)
+            }
+        },
         headlineContent = { Text(file.name) },
         supportingContent = {
             if (!file.isDirectory) {
@@ -464,6 +579,7 @@ private fun FileRow(
             }
         },
         trailingContent = {
+            if (!selectionMode) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (FileTypes.isPlayable(file)) {
                     IconButton(onClick = onPlay) {
@@ -482,6 +598,12 @@ private fun FileRow(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.play_with)) },
                                 onClick = { menuOpen = false; onPlayExternal() },
+                            )
+                        }
+                        if (FileTypes.isViewableImage(file)) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.open_with)) },
+                                onClick = { menuOpen = false; onOpenWith() },
                             )
                         }
                         if (!file.isDirectory) {
@@ -510,6 +632,7 @@ private fun FileRow(
                         )
                     }
                 }
+            }
             }
         },
     )
