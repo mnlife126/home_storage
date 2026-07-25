@@ -53,8 +53,15 @@ class PlayerActivity : ComponentActivity() {
     private var controller by mutableStateOf<MediaController?>(null)
     private var lyrics by mutableStateOf<List<LyricLine>>(emptyList())
 
-    private var requests: List<PlaybackRequest> = emptyList()
+    private var requests by mutableStateOf<List<PlaybackRequest>>(emptyList())
     private var startIndex = 0
+
+    /**
+     * True when the activity was opened without a playlist (e.g. by tapping the media notification).
+     * In this mode we do not start a new playlist; we connect to the running session and mirror
+     * whatever it is already playing, rebuilding [requests] from the controller's media items.
+     */
+    private var reattach = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,21 +69,20 @@ class PlayerActivity : ComponentActivity() {
         val playlist = PlaybackRequest.listFromIntent(intent)
             ?: PlaybackRequest.fromIntent(intent)?.let { listOf(it) }
         requests = playlist?.filter { it.toMediaItem() != null }.orEmpty()
-        if (requests.isEmpty()) {
-            finish()
-            return
-        }
-        startIndex = PlaybackRequest.startIndexFromIntent(intent).coerceIn(0, requests.lastIndex)
+        reattach = requests.isEmpty()
+        if (!reattach) {
+            startIndex = PlaybackRequest.startIndexFromIntent(intent).coerceIn(0, requests.lastIndex)
 
-        // Any video in the playlist wants the screen kept on while it is visible.
-        if (requests.any { !it.isAudio }) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            // Any video in the playlist wants the screen kept on while it is visible.
+            if (requests.any { !it.isAudio }) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
         }
 
         setContent {
             HomeStorageTheme {
                 val activeController = controller
-                if (activeController == null) {
+                if (activeController == null || requests.isEmpty()) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
@@ -158,13 +164,30 @@ class PlayerActivity : ComponentActivity() {
         controllerFuture = future
         future.addListener({
             val mediaController = future.get()
-            val items = requests.mapNotNull { it.toMediaItem() }
-            if (items.isNotEmpty()) {
-                mediaController.setMediaItems(items, startIndex, 0L)
-                // Loop over the whole directory by default; the user can still toggle the mode.
-                mediaController.repeatMode = Player.REPEAT_MODE_ALL
-                mediaController.playWhenReady = true
-                mediaController.prepare()
+            if (reattach) {
+                // Opened from the notification: adopt whatever the session is already playing.
+                val rebuilt = (0 until mediaController.mediaItemCount).mapNotNull { i ->
+                    PlaybackRequest.fromBundle(
+                        mediaController.getMediaItemAt(i).requestMetadata.extras,
+                    )
+                }
+                if (rebuilt.isEmpty()) {
+                    finish()
+                    return@addListener
+                }
+                requests = rebuilt
+                if (rebuilt.any { !it.isAudio }) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            } else {
+                val items = requests.mapNotNull { it.toMediaItem() }
+                if (items.isNotEmpty()) {
+                    mediaController.setMediaItems(items, startIndex, 0L)
+                    // Loop over the whole directory by default; the user can still toggle the mode.
+                    mediaController.repeatMode = Player.REPEAT_MODE_ALL
+                    mediaController.playWhenReady = true
+                    mediaController.prepare()
+                }
             }
             controller = mediaController
             loadLyricsFor(mediaController.currentMediaItemIndex.coerceAtLeast(0))
