@@ -53,7 +53,7 @@ class PlayerActivity : ComponentActivity() {
     private var controller by mutableStateOf<MediaController?>(null)
     private var lyrics by mutableStateOf<List<LyricLine>>(emptyList())
 
-    private lateinit var requests: List<PlaybackRequest>
+    private var requests: List<PlaybackRequest> = emptyList()
     private var startIndex = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -2,6 +2,7 @@ package com.mnlife.homestorage.player
 
 import android.content.Context
 import android.net.Uri
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -85,7 +86,7 @@ class BackendDataSourceFactory(context: Context) : DataSource.Factory {
         }
 
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-            delegate?.read(buffer, offset, length) ?: 0
+            delegate?.read(buffer, offset, length) ?: C.RESULT_END_OF_INPUT
 
         override fun getUri(): Uri? = delegate?.uri
 
