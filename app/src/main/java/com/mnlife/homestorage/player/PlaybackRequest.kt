@@ -27,7 +27,7 @@ data class PlaybackRequest(
 ) {
     fun writeTo(intent: Intent): Intent = intent.apply { putExtras(toBundle()) }
 
-    private fun toBundle(): Bundle = Bundle().apply {
+    fun toBundle(): Bundle = Bundle().apply {
         putString(KEY_SOURCE_TYPE, sourceType)
         putString(KEY_TITLE, title)
         putBoolean(KEY_IS_AUDIO, isAudio)
@@ -79,6 +79,9 @@ data class PlaybackRequest(
         private const val KEY_UID = "req_uid"
         private const val KEY_GID = "req_gid"
 
+        private const val KEY_REQUEST_LIST = "req_list"
+        private const val KEY_START_INDEX = "req_start_index"
+
         fun fromIntent(intent: Intent): PlaybackRequest? = fromBundle(intent.extras)
 
         fun fromBundle(bundle: Bundle?): PlaybackRequest? {
@@ -100,5 +103,35 @@ data class PlaybackRequest(
         /** Build an [Intent] targeting [cls] carrying this request. */
         fun intentFor(context: Context, cls: Class<*>, request: PlaybackRequest): Intent =
             request.writeTo(Intent(context, cls))
+
+        /**
+         * Build an [Intent] targeting [cls] carrying a whole [requests] playlist and the
+         * [startIndex] to begin from. The item at [startIndex] is also written flat into the intent
+         * extras so consumers that only read a single request (via [fromIntent]) still work.
+         */
+        fun intentForPlaylist(
+            context: Context,
+            cls: Class<*>,
+            requests: List<PlaybackRequest>,
+            startIndex: Int,
+        ): Intent {
+            val intent = Intent(context, cls)
+            requests.getOrNull(startIndex)?.writeTo(intent)
+            val list = ArrayList<Bundle>(requests.size)
+            requests.forEach { list.add(it.toBundle()) }
+            intent.putParcelableArrayListExtra(KEY_REQUEST_LIST, list)
+            intent.putExtra(KEY_START_INDEX, startIndex)
+            return intent
+        }
+
+        /** The playlist carried by [intent], or `null` if it only carries a single request. */
+        fun listFromIntent(intent: Intent): List<PlaybackRequest>? {
+            val bundles = intent.getParcelableArrayListExtra<Bundle>(KEY_REQUEST_LIST) ?: return null
+            val requests = bundles.mapNotNull { fromBundle(it) }
+            return requests.ifEmpty { null }
+        }
+
+        /** The index in the playlist to start playback from (defaults to 0). */
+        fun startIndexFromIntent(intent: Intent): Int = intent.getIntExtra(KEY_START_INDEX, 0)
     }
 }

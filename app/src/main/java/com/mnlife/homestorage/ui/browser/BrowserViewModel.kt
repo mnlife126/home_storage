@@ -90,5 +90,48 @@ class BrowserViewModel(
         _state.value = _state.value.copy(query = query)
     }
 
+    /** Create a folder named [name] in [parentPath], then reload the folder. */
+    fun createFolder(parentPath: String, name: String, onResult: (Throwable?) -> Unit) {
+        runOp(parentPath, onResult) { provider.makeDirectory(parentPath, name) }
+    }
+
+    /** Rename [file] (inside [parentPath]) to [newName], then reload the folder. */
+    fun rename(file: StorageFile, parentPath: String, newName: String, onResult: (Throwable?) -> Unit) {
+        runOp(parentPath, onResult) { provider.rename(file, parentPath, newName) }
+    }
+
+    /** Delete [file] from [parentPath], then reload the folder. */
+    fun delete(file: StorageFile, parentPath: String, onResult: (Throwable?) -> Unit) {
+        runOp(parentPath, onResult) { provider.delete(file, parentPath) }
+    }
+
+    /** Move [file] from [fromPath] into [toPath], then reload the source folder. */
+    fun move(
+        file: StorageFile,
+        fromPath: String,
+        toPath: String,
+        onResult: (Throwable?) -> Unit,
+    ) {
+        runOp(fromPath, onResult) { provider.move(file, fromPath, toPath) }
+    }
+
+    private fun runOp(
+        reloadPath: String,
+        onResult: (Throwable?) -> Unit,
+        block: suspend () -> Unit,
+    ) {
+        viewModelScope.launch {
+            val error = try {
+                block()
+                null
+            } catch (e: Exception) {
+                Log.w(TAG, "File operation failed", e)
+                e
+            }
+            if (error == null) load(reloadPath)
+            onResult(error)
+        }
+    }
+
     fun isPlayable(file: StorageFile): Boolean = FileTypes.isPlayable(file)
 }

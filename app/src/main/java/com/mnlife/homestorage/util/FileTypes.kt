@@ -51,6 +51,15 @@ object FileTypes {
     fun isPdf(file: StorageFile): Boolean =
         !file.isDirectory && extensionOf(file.name) == "pdf"
 
+    /** Raster image formats the built-in viewer can decode (SVG is excluded: BitmapFactory can't). */
+    private val viewableImageExt = setOf(
+        "jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "heif"
+    )
+
+    /** Whether [file] is a raster image the built-in photo viewer can display. */
+    fun isViewableImage(file: StorageFile): Boolean =
+        !file.isDirectory && extensionOf(file.name) in viewableImageExt
+
     /** Whether [file] can be opened in the built-in plain-text editor. */
     fun isEditableText(file: StorageFile): Boolean =
         !file.isDirectory && extensionOf(file.name) in textExt

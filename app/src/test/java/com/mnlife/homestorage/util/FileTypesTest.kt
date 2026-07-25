@@ -38,4 +38,15 @@ class FileTypesTest {
     fun documentsKindUnchanged() {
         assertEquals(FileTypes.Kind.DOCUMENT, FileTypes.kindOf(file("a.pdf")))
     }
+
+    @Test
+    fun detectsViewableImage() {
+        assertTrue(FileTypes.isViewableImage(file("photo.JPG")))
+        assertTrue(FileTypes.isViewableImage(file("a.png")))
+        assertTrue(FileTypes.isViewableImage(file("a.webp")))
+        // SVG is an image kind but not decodable by the built-in raster viewer.
+        assertFalse(FileTypes.isViewableImage(file("a.svg")))
+        assertFalse(FileTypes.isViewableImage(file("a.mp3")))
+        assertFalse(FileTypes.isViewableImage(file("pics", dir = true)))
+    }
 }

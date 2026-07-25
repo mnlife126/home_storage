@@ -8,6 +8,10 @@
     <string name="delete">Delete</string>
     <string name="retry">Retry</string>
     <string name="back">Back</string>
+    <string name="create">Create</string>
+    <string name="rename">Rename</string>
+    <string name="move">Move</string>
+    <string name="more_actions">More actions</string>
 
     <!-- Accounts -->
     <string name="accounts">Accounts</string>
@@ -59,10 +63,25 @@
     <string name="file_type">Type</string>
     <string name="folder">Folder</string>
 
+    <!-- File operations -->
+    <string name="new_folder">New folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="new_name">New name</string>
+    <string name="folder_created">Folder created</string>
+    <string name="renamed">Renamed</string>
+    <string name="moved">Moved</string>
+    <string name="deleted">Deleted</string>
+    <string name="delete_confirm_title">Delete?</string>
+    <string name="delete_confirm_message">Delete \"%1$s\"? This cannot be undone.</string>
+    <string name="op_failed">Operation failed: %1$s</string>
+    <string name="move_pick_destination">Choose destination folder</string>
+    <string name="move_here">Move here</string>
+
     <!-- Playback -->
     <string name="play">Play</string>
     <string name="play_with">Play with…</string>
     <string name="no_player">Could not start playback</string>
+    <string name="no_external_player">No app available to open this file</string>
     <string name="player_pause">Pause</string>
     <string name="player_rewind">Rewind 10 seconds</string>
     <string name="player_forward">Forward 10 seconds</string>
@@ -70,6 +89,7 @@
     <string name="player_speed">Playback speed</string>
     <string name="player_sleep_timer">Sleep timer</string>
     <string name="player_show_lyrics">Lyrics</string>
+    <string name="player_playlist">Playlist</string>
     <string name="sleep_off">Off</string>
     <string name="sleep_minutes">%1$d min</string>
     <string name="sleep_remaining">Sleeping in %1$s</string>
@@ -77,6 +97,12 @@
     <!-- Transfers (built-in download / upload / sync) -->
     <string name="download_file">Download</string>
     <string name="download_folder">Download this folder</string>
+    <string name="download_selected">Download selected</string>
+    <string name="select">Select</string>
+    <string name="select_all">Select all</string>
+    <string name="clear_selection">Clear selection</string>
+    <string name="selected_count">%1$d selected</string>
+    <string name="open_with">Open with…</string>
     <string name="upload_file">Upload a file</string>
     <string name="download_started">Download started — saving to Downloads/HomeStorage</string>
     <string name="upload_started">Upload started</string>
@@ -86,6 +112,8 @@
     <string name="direction_upload">Uploading…</string>
     <string name="transfer_done">Done</string>
     <string name="transfer_failed">Failed</string>
+    <string name="transfer_canceled">Canceled</string>
+    <string name="cancel_transfer">Cancel transfer</string>
 
     <!-- Companion apps -->
     <string name="companions">Optional external apps</string>

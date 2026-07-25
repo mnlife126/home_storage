@@ -70,6 +70,28 @@ interface StorageProvider {
     suspend fun makeDirectory(folderPath: String, name: String): StorageFile
 
     /**
+     * Delete [file], which lives directly inside the collection [parentFolderPath]. Directories are
+     * removed recursively when the backend supports it.
+     */
+    suspend fun delete(file: StorageFile, parentFolderPath: String)
+
+    /**
+     * Rename [file] (inside [parentFolderPath]) to [newName], returning the updated entry. Does not
+     * move the file to another folder.
+     */
+    suspend fun rename(file: StorageFile, parentFolderPath: String, newName: String): StorageFile
+
+    /**
+     * Move [file] from [fromFolderPath] into [toFolderPath] (keeping its name), returning the moved
+     * entry.
+     */
+    suspend fun move(
+        file: StorageFile,
+        fromFolderPath: String,
+        toFolderPath: String,
+    ): StorageFile
+
+    /**
      * Overwrite the file identified by [path] with [bytes] (truncating any existing content). Used
      * by the built-in text editor to save changes back to the backend.
      */
@@ -77,4 +99,12 @@ interface StorageProvider {
 
     /** Describe how [file] should be played by the built-in player. */
     fun playbackSource(file: StorageFile): PlaybackSource
+
+    /**
+     * A URI another app can open to play [file] (via an `ACTION_VIEW` intent), or null when the
+     * backend cannot be handed to external apps (e.g. NFS, which no generic player understands).
+     * For HTTP backends the credentials are embedded in the URL; for local storage it is the
+     * shareable `content://` URI.
+     */
+    fun externalPlaybackUri(file: StorageFile): String?
 }

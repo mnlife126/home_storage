@@ -10,6 +10,8 @@ import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,7 +43,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -51,6 +56,7 @@ import com.mnlife.homestorage.data.AccountStore
 import com.mnlife.homestorage.data.StorageFile
 import com.mnlife.homestorage.data.storage.StorageProvider
 import com.mnlife.homestorage.data.storage.StorageProviders
+import com.mnlife.homestorage.integration.Playback
 import com.mnlife.homestorage.ui.theme.HomeStorageTheme
 import com.mnlife.homestorage.util.FileTypes
 import kotlinx.coroutines.Dispatchers
@@ -60,10 +66,12 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
- * Built-in document viewer/editor. Opens a [StorageFile] from any storage backend (WebDAV, local
- * SAF, NFS) by resolving its [StorageProvider] and downloading the content:
+ * Built-in document/photo viewer/editor. Opens a [StorageFile] from any storage backend (WebDAV,
+ * local SAF, NFS) by resolving its [StorageProvider] and downloading the content:
  *
  *  - PDF files are rendered read-only, page by page, with the platform [PdfRenderer].
+ *  - Raster images (see [FileTypes.isViewableImage]) are shown online in a pinch-to-zoom viewer, and
+ *    can also be handed off to an external app.
  *  - Plain-text files (see [FileTypes.isEditableText]) open in an editable field and can be saved
  *    back to the same location via [StorageProvider.writeFile].
  */
@@ -121,6 +129,7 @@ private fun DocumentScreen(
     onBack: () -> Unit,
 ) {
     val isPdf = FileTypes.isPdf(file)
+    val isImage = FileTypes.isViewableImage(file)
     var text by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -136,7 +145,23 @@ private fun DocumentScreen(
                     }
                 },
                 actions = {
-                    if (!isPdf) {
+                    if (isImage) {
+                        IconButton(onClick = {
+                            if (!Playback.openExternal(context, provider, file)) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    context.getString(R.string.no_external_player),
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }) {
+                            Icon(
+                                Icons.Filled.OpenInNew,
+                                contentDescription = stringResource(R.string.open_with),
+                            )
+                        }
+                    }
+                    if (!isPdf && !isImage) {
                         val current = text
                         IconButton(
                             enabled = current != null && !saving,
@@ -174,10 +199,10 @@ private fun DocumentScreen(
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            if (isPdf) {
-                PdfContent(provider = provider, file = file)
-            } else {
-                TextContent(
+            when {
+                isPdf -> PdfContent(provider = provider, file = file)
+                isImage -> ImageContent(provider = provider, file = file)
+                else -> TextContent(
                     provider = provider,
                     file = file,
                     text = text,
@@ -265,6 +290,62 @@ private fun PdfContent(provider: StorageProvider, file: StorageFile) {
 }
 
 @Composable
+private fun ImageContent(provider: StorageProvider, file: StorageFile) {
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(file.path) {
+        runCatching {
+            withContext(Dispatchers.IO) {
+                val buffer = ByteArrayOutputStream()
+                provider.download(file.path, buffer)
+                decodeSampledBitmap(buffer.toByteArray())
+                    ?: throw java.io.IOException("Cannot decode image")
+            }
+        }.onSuccess { bitmap = it }
+            .onFailure { error = it.message ?: "error" }
+    }
+
+    val loaded = bitmap
+    when {
+        error != null -> CenteredMessage(stringResource(R.string.document_load_failed))
+        loaded == null -> Loading()
+        else -> ZoomableImage(bitmap = loaded)
+    }
+}
+
+/** Show [bitmap] filling the screen with pinch-to-zoom and pan support. */
+@Composable
+private fun ZoomableImage(bitmap: Bitmap) {
+    var scale by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    val state = rememberTransformableState { zoomChange, panChange, _ ->
+        scale = (scale * zoomChange).coerceIn(1f, 5f)
+        offset = if (scale <= 1f) Offset.Zero else offset + panChange
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .transformable(state),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(
+                    scaleX = scale,
+                    scaleY = scale,
+                    translationX = offset.x,
+                    translationY = offset.y,
+                ),
+        )
+    }
+}
+
+@Composable
 private fun Loading() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
@@ -276,6 +357,22 @@ private fun CenteredMessage(message: String) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         SelectionContainer { Text(message) }
     }
+}
+
+/**
+ * Decode [bytes] into a bitmap, downsampling large images to about [maxDimension] px on the longest
+ * edge to keep memory in check for the on-screen viewer.
+ */
+private fun decodeSampledBitmap(bytes: ByteArray, maxDimension: Int = 2048): Bitmap? {
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    val longest = maxOf(bounds.outWidth, bounds.outHeight)
+    while (longest > 0 && longest / sample > maxDimension) {
+        sample *= 2
+    }
+    val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
 }
 
 /** Render every page of [file] to a bitmap sized to a fixed display width. */

@@ -1,5 +1,6 @@
 package com.mnlife.homestorage.player
 
+import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -37,8 +38,28 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         mediaSession = MediaSession.Builder(this, player)
+            .setSessionActivity(playerActivityPendingIntent())
             .setCallback(MediaItemResolvingCallback(dataSourceFactory))
             .build()
+    }
+
+    /**
+     * The [PendingIntent] used as the media notification's / lock-screen's content intent, so tapping
+     * the playback notification reopens the app's in-app player ([PlayerActivity]). It launches the
+     * activity in "reattach" mode (no playlist extras): [PlayerActivity] mirrors whatever this session
+     * is currently playing rather than starting a new playlist. `SINGLE_TOP` reuses an existing player
+     * instance instead of stacking a new one.
+     */
+    private fun playerActivityPendingIntent(): PendingIntent {
+        val intent = Intent(this, PlayerActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        return PendingIntent.getActivity(
+            this,
+            0,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -67,9 +88,10 @@ class PlaybackService : MediaSessionService() {
      * Binder, Media3 strips the item's `localConfiguration` (its URI); only [MediaItem.requestMetadata]
      * survives the trip. Without a URI, [DefaultMediaSourceFactory] cannot build a source and playback
      * silently fails. This callback rebuilds each item's URI from the [PlaybackRequest] carried in its
-     * request metadata before the player receives it. It also records the resolved
-     * [PlaybackRequest] on [BackendDataSourceFactory.currentRequest] (on this application thread) so
-     * the data source factory can pick the right backend without touching the player off-thread.
+     * request metadata before the player receives it. It also registers each resolved
+     * [PlaybackRequest] with [BackendDataSourceFactory.register] (on this application thread), keyed
+     * by its playback Uri, so the data source factory can later pick the right backend for every
+     * item in a playlist without touching the player off-thread.
      */
     private class MediaItemResolvingCallback(
         private val dataSourceFactory: BackendDataSourceFactory,
@@ -82,7 +104,7 @@ class PlaybackService : MediaSessionService() {
             val resolved = mediaItems.mapTo(ArrayList(mediaItems.size)) { item ->
                 val request = PlaybackRequest.fromBundle(item.requestMetadata.extras)
                 if (request != null) {
-                    dataSourceFactory.currentRequest = request
+                    dataSourceFactory.register(request)
                 }
                 if (item.localConfiguration != null) {
                     item

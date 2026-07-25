@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOn
 import androidx.compose.material.icons.filled.RepeatOne
@@ -85,6 +86,9 @@ fun NowPlayingScreen(
     player: Player,
     fallbackTitle: String,
     lyrics: List<LyricLine> = emptyList(),
+    trackTitles: List<String> = emptyList(),
+    currentIndex: Int = 0,
+    onSelectTrack: (Int) -> Unit = {},
     onBack: () -> Unit,
 ) {
     var isPlaying by remember { mutableStateOf(player.isPlaying) }
@@ -289,6 +293,9 @@ fun NowPlayingScreen(
                 lyricsAvailable = lyrics.isNotEmpty(),
                 showingLyrics = showLyrics,
                 onToggleLyrics = { showLyrics = !showLyrics },
+                trackTitles = trackTitles,
+                currentIndex = currentIndex,
+                onSelectTrack = onSelectTrack,
             )
 
             Row(
@@ -358,6 +365,49 @@ fun NowPlayingScreen(
     }
 }
 
+/**
+ * A button that opens a dropdown listing every track (audio/video) in the current directory and
+ * jumps playback to the tapped one. Shared by the audio "Now Playing" controls and the video view.
+ */
+@Composable
+fun TrackPickerButton(
+    trackTitles: List<String>,
+    currentIndex: Int,
+    onSelectTrack: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Filled.QueueMusic,
+                contentDescription = stringResource(R.string.player_playlist),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            trackTitles.forEachIndexed { index, title ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (index == currentIndex) FontWeight.Bold else null,
+                            color = if (index == currentIndex) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelectTrack(index)
+                    },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun SecondaryControls(
     repeatMode: Int,
@@ -370,6 +420,9 @@ private fun SecondaryControls(
     lyricsAvailable: Boolean,
     showingLyrics: Boolean,
     onToggleLyrics: () -> Unit,
+    trackTitles: List<String>,
+    currentIndex: Int,
+    onSelectTrack: (Int) -> Unit,
 ) {
     var speedMenu by remember { mutableStateOf(false) }
     var sleepMenu by remember { mutableStateOf(false) }
@@ -394,6 +447,15 @@ private fun SecondaryControls(
                 contentDescription = stringResource(R.string.player_repeat),
                 tint = if (active) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        // Track picker (playlist of the current directory).
+        if (trackTitles.size > 1) {
+            TrackPickerButton(
+                trackTitles = trackTitles,
+                currentIndex = currentIndex,
+                onSelectTrack = onSelectTrack,
             )
         }
 

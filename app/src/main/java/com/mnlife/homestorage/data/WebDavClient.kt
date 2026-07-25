@@ -5,6 +5,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -169,6 +170,7 @@ class WebDavClient(
                 var copied = 0L
                 onProgress(0L, total)
                 while (true) {
+                    ensureActive()
                     val read = input.read(buffer)
                     if (read == -1) break
                     output.write(buffer, 0, read)
@@ -215,6 +217,46 @@ class WebDavClient(
                 }
             }
         }
+
+    /** Delete the resource at [url] via DELETE. A missing resource (404) is treated as success. */
+    suspend fun delete(url: String, username: String, password: String) =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url(url)
+                .delete()
+                .applyAuth(username, password)
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (response.code == 401 || response.code == 403) {
+                    throw WebDavAuthException("HTTP ${response.code}")
+                }
+                // 404 means the resource is already gone; treat DELETE as idempotent and succeed.
+                if (!response.isSuccessful && response.code != 404) {
+                    throw IOException("Unexpected HTTP ${response.code}")
+                }
+            }
+        }
+
+    /**
+     * Move (or rename) the resource at [sourceUrl] to [destinationUrl] via the WebDAV MOVE method.
+     * [overwrite] maps to the `Overwrite: T/F` header.
+     */
+    suspend fun move(
+        sourceUrl: String,
+        destinationUrl: String,
+        username: String,
+        password: String,
+        overwrite: Boolean = false,
+    ) = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(sourceUrl)
+            .method("MOVE", null)
+            .header("Destination", destinationUrl)
+            .header("Overwrite", if (overwrite) "T" else "F")
+            .applyAuth(username, password)
+            .build()
+        client.newCall(request).execute().use { response -> checkResponse(response) }
+    }
 
     private fun Request.Builder.applyAuth(username: String, password: String): Request.Builder {
         if (username.isNotEmpty()) {
