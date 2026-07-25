@@ -9,6 +9,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -84,6 +85,7 @@ class LocalStorageProvider(
             var copied = 0L
             onProgress(0L, total)
             while (true) {
+                ensureActive()
                 val read = input.read(buffer)
                 if (read == -1) break
                 output.write(buffer, 0, read)
@@ -130,6 +132,43 @@ class LocalStorageProvider(
             )
         }
 
+    override suspend fun delete(file: StorageFile, parentFolderPath: String) =
+        withContext(Dispatchers.IO) {
+            val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, file.path)
+            if (!DocumentsContract.deleteDocument(resolver, uri)) {
+                throw IOException("Cannot delete ${file.name}")
+            }
+            Unit
+        }
+
+    override suspend fun rename(
+        file: StorageFile,
+        parentFolderPath: String,
+        newName: String,
+    ): StorageFile = withContext(Dispatchers.IO) {
+        val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, file.path)
+        val newUri = DocumentsContract.renameDocument(resolver, uri, newName)
+            ?: throw IOException("Cannot rename ${file.name}")
+        file.copy(path = DocumentsContract.getDocumentId(newUri), name = newName)
+    }
+
+    override suspend fun move(
+        file: StorageFile,
+        fromFolderPath: String,
+        toFolderPath: String,
+    ): StorageFile = withContext(Dispatchers.IO) {
+        val sourceUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, file.path)
+        val sourceParentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, fromFolderPath)
+        val targetParentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, toFolderPath)
+        val movedUri = DocumentsContract.moveDocument(
+            resolver,
+            sourceUri,
+            sourceParentUri,
+            targetParentUri,
+        ) ?: throw IOException("Cannot move ${file.name}")
+        file.copy(path = DocumentsContract.getDocumentId(movedUri))
+    }
+
     override suspend fun writeFile(path: String, contentType: String?, bytes: ByteArray) =
         withContext(Dispatchers.IO) {
             val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, path)
@@ -144,6 +183,9 @@ class LocalStorageProvider(
         val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, file.path)
         return PlaybackSource.ContentUri(uri.toString())
     }
+
+    override fun externalPlaybackUri(file: StorageFile): String? =
+        DocumentsContract.buildDocumentUriUsingTree(treeUri, file.path).toString()
 
     private fun sizeOf(uri: Uri): Long {
         resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_SIZE), null, null, null)

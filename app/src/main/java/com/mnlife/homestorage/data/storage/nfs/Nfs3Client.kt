@@ -191,6 +191,33 @@ class Nfs3Client(
         return handle ?: lookup(dirHandle, name)
     }
 
+    /** Remove the regular file [name] from [dirHandle]. */
+    fun remove(dirHandle: ByteArray, name: String) {
+        val args = XdrWriter().opaque(dirHandle).string(name).toByteArray()
+        val r = nfs().call(NFS_PROG, NFS_VERS, NFS_REMOVE, args)
+        val status = r.int()
+        if (status != 0) throw RpcException("REMOVE '$name' failed (status=$status)")
+    }
+
+    /** Remove the (empty) directory [name] from [dirHandle]. */
+    fun removeDir(dirHandle: ByteArray, name: String) {
+        val args = XdrWriter().opaque(dirHandle).string(name).toByteArray()
+        val r = nfs().call(NFS_PROG, NFS_VERS, NFS_RMDIR, args)
+        val status = r.int()
+        if (status != 0) throw RpcException("RMDIR '$name' failed (status=$status)")
+    }
+
+    /** Rename/move [fromName] under [fromDir] to [toName] under [toDir]. */
+    fun rename(fromDir: ByteArray, fromName: String, toDir: ByteArray, toName: String) {
+        val args = XdrWriter()
+            .opaque(fromDir).string(fromName)
+            .opaque(toDir).string(toName)
+            .toByteArray()
+        val r = nfs().call(NFS_PROG, NFS_VERS, NFS_RENAME, args)
+        val status = r.int()
+        if (status != 0) throw RpcException("RENAME '$fromName' failed (status=$status)")
+    }
+
     override fun close() {
         nfs?.close()
         nfs = null
@@ -256,6 +283,9 @@ class Nfs3Client(
         const val NFS_WRITE = 7
         const val NFS_CREATE = 8
         const val NFS_MKDIR = 9
+        const val NFS_REMOVE = 12
+        const val NFS_RMDIR = 13
+        const val NFS_RENAME = 14
         const val NFS_READDIRPLUS = 17
 
         const val CREATE_UNCHECKED = 0

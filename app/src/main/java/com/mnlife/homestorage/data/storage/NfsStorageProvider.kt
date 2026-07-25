@@ -8,6 +8,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -65,6 +66,7 @@ class NfsStorageProvider(private val account: Account) : StorageProvider {
         var offset = 0L
         onProgress(0L, total)
         while (true) {
+            ensureActive()
             val (data, eof) = c.read(handle, offset, Nfs3Client.IO_CHUNK)
             if (data.isNotEmpty()) {
                 output.write(data)
@@ -111,6 +113,56 @@ class NfsStorageProvider(private val account: Account) : StorageProvider {
             StorageFile(path = NfsPaths.join(folderPath, name), name = name, isDirectory = true)
         }
 
+    override suspend fun delete(file: StorageFile, parentFolderPath: String) =
+        withContext(Dispatchers.IO) {
+            val c = client()
+            deleteRecursively(c, parentFolderPath, file.name, file.isDirectory)
+        }
+
+    private fun deleteRecursively(
+        c: Nfs3Client,
+        parentPath: String,
+        name: String,
+        isDirectory: Boolean,
+    ) {
+        val parentHandle = c.lookupPath(parentPath)
+        if (isDirectory) {
+            val path = NfsPaths.join(parentPath, name)
+            val dirHandle = c.lookupPath(path)
+            for (entry in c.readDirPlus(dirHandle)) {
+                val entryIsDir = entry.attr?.isDirectory
+                    ?: runCatching { c.getAttr(entry.handle).isDirectory }.getOrDefault(false)
+                deleteRecursively(c, path, entry.name, entryIsDir)
+            }
+            c.removeDir(parentHandle, name)
+        } else {
+            c.remove(parentHandle, name)
+        }
+    }
+
+    override suspend fun rename(
+        file: StorageFile,
+        parentFolderPath: String,
+        newName: String,
+    ): StorageFile = withContext(Dispatchers.IO) {
+        val c = client()
+        val dirHandle = c.lookupPath(parentFolderPath)
+        c.rename(dirHandle, file.name, dirHandle, newName)
+        file.copy(path = NfsPaths.join(parentFolderPath, newName), name = newName)
+    }
+
+    override suspend fun move(
+        file: StorageFile,
+        fromFolderPath: String,
+        toFolderPath: String,
+    ): StorageFile = withContext(Dispatchers.IO) {
+        val c = client()
+        val fromHandle = c.lookupPath(fromFolderPath)
+        val toHandle = c.lookupPath(toFolderPath)
+        c.rename(fromHandle, file.name, toHandle, file.name)
+        file.copy(path = NfsPaths.join(toFolderPath, file.name))
+    }
+
     override suspend fun writeFile(path: String, contentType: String?, bytes: ByteArray) =
         withContext(Dispatchers.IO) {
             val c = client()
@@ -133,6 +185,9 @@ class NfsStorageProvider(private val account: Account) : StorageProvider {
         uid = account.uid,
         gid = account.gid,
     )
+
+    // NFS URIs are not understood by generic external players, so external playback is unsupported.
+    override fun externalPlaybackUri(file: StorageFile): String? = null
 }
 
 /** Pure helpers for export-relative NFS paths, kept Android-free so they can be unit-tested. */

@@ -14,9 +14,12 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +29,7 @@ import kotlinx.coroutines.launch
 
 enum class TransferDirection { DOWNLOAD, UPLOAD }
 
-enum class TransferState { RUNNING, SUCCESS, FAILED }
+enum class TransferState { RUNNING, SUCCESS, FAILED, CANCELED }
 
 /** A single in-flight or finished file transfer, surfaced to the UI. */
 data class Transfer(
@@ -56,6 +59,9 @@ object TransferManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val counter = AtomicLong(0)
 
+    /** Running jobs by transfer id, so a transfer can be cancelled from the UI. */
+    private val jobs = ConcurrentHashMap<Long, Job>()
+
     private val _transfers = MutableStateFlow<List<Transfer>>(emptyList())
     val transfers: StateFlow<List<Transfer>> = _transfers.asStateFlow()
 
@@ -63,7 +69,7 @@ object TransferManager {
     fun downloadFile(context: Context, provider: StorageProvider, file: StorageFile) {
         val appContext = context.applicationContext
         val id = start(file.name, TransferDirection.DOWNLOAD)
-        scope.launch {
+        launchTracked(id) {
             try {
                 saveDownload(appContext, DOWNLOAD_SUBDIR, file.name) { out ->
                     provider.download(file.path, out) { c, t ->
@@ -71,6 +77,9 @@ object TransferManager {
                     }
                 }
                 patch(id) { it.copy(state = TransferState.SUCCESS) }
+            } catch (e: CancellationException) {
+                patch(id) { it.copy(state = TransferState.CANCELED) }
+                throw e
             } catch (e: Exception) {
                 patch(id) { it.copy(state = TransferState.FAILED, error = e.message) }
             }
@@ -86,10 +95,13 @@ object TransferManager {
     ) {
         val appContext = context.applicationContext
         val id = start(folderName, TransferDirection.DOWNLOAD)
-        scope.launch {
+        launchTracked(id) {
             try {
                 walkAndDownload(appContext, provider, folderPath, "$DOWNLOAD_SUBDIR/$folderName", id)
                 patch(id) { it.copy(state = TransferState.SUCCESS, name = folderName) }
+            } catch (e: CancellationException) {
+                patch(id) { it.copy(state = TransferState.CANCELED, name = folderName) }
+                throw e
             } catch (e: Exception) {
                 patch(id) { it.copy(state = TransferState.FAILED, error = e.message) }
             }
@@ -128,7 +140,7 @@ object TransferManager {
         val appContext = context.applicationContext
         val name = displayName(appContext, localUri) ?: "upload"
         val id = start(name, TransferDirection.UPLOAD)
-        scope.launch {
+        launchTracked(id) {
             var tempFile: File? = null
             try {
                 val resolver = appContext.contentResolver
@@ -157,6 +169,9 @@ object TransferManager {
 
                 provider.upload(targetFolderPath, name, mime, size, streamProvider)
                 patch(id) { it.copy(state = TransferState.SUCCESS) }
+            } catch (e: CancellationException) {
+                patch(id) { it.copy(state = TransferState.CANCELED) }
+                throw e
             } catch (e: Exception) {
                 patch(id) { it.copy(state = TransferState.FAILED, error = e.message) }
             } finally {
@@ -165,7 +180,12 @@ object TransferManager {
         }
     }
 
-    /** Remove finished (succeeded or failed) transfers from the list. */
+    /** Cancel an in-progress transfer. Finished transfers are ignored. */
+    fun cancel(id: Long) {
+        jobs[id]?.cancel()
+    }
+
+    /** Remove finished (succeeded, failed or cancelled) transfers from the list. */
     fun clearFinished() {
         _transfers.update { list -> list.filter { it.state == TransferState.RUNNING } }
     }
@@ -174,6 +194,13 @@ object TransferManager {
         val id = counter.incrementAndGet()
         _transfers.update { it + Transfer(id, name, direction) }
         return id
+    }
+
+    /** Launch [block] on the transfer scope, tracking its [Job] so it can be cancelled by [id]. */
+    private fun launchTracked(id: Long, block: suspend CoroutineScope.() -> Unit) {
+        val job = scope.launch(block = block)
+        jobs[id] = job
+        job.invokeOnCompletion { jobs.remove(id) }
     }
 
     private fun patch(id: Long, transform: (Transfer) -> Transfer) {

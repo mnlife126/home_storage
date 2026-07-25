@@ -20,15 +20,21 @@ or Round Sync's full rclone feature set).
   `EncryptedSharedPreferences` (Android Keystore-backed) and excluded from backups.
 - **Unified file browser** — folder navigation with breadcrumbs, sorting (name / size / modified),
   search, and a file-details sheet. File-type icons for video, audio, images, documents, archives.
+- **Basic file management** — create folders and, from each file's overflow menu, rename, move
+  (with a folder picker) or delete files and folders. Works across every backend (WebDAV `MKCOL` /
+  `MOVE` / `DELETE`, local SAF, and NFS).
 - **Built-in playback** — tapping a media file (or its play button) opens the app's own Media3
   player. Audio files open a dedicated, polished **"Now Playing"** screen (album art, title/artist,
   scrubbable progress bar and transport controls) while video uses the full-screen player. The
   stream is fetched straight from WebDAV, with credentials attached as an `Authorization` header
   (never embedded in the URL).
+- **Play with another app** — each media file also offers a *Play with…* action that hands the
+  stream to an external player of your choice via a system chooser, so you can let a specialised app
+  handle formats or features the built-in player does not.
 - **Built-in transfers / sync** — download a single file or a whole folder (recursively) to the
   device's `Downloads/HomeStorage`, and upload local files into the current WebDAV folder. Progress
-  is shown live in the browser. On Android 10+ downloads use `MediaStore` so no storage permission
-  is needed.
+  (bytes transferred) is shown live in the browser and any in-flight transfer can be **cancelled**.
+  On Android 10+ downloads use `MediaStore` so no storage permission is needed.
 - **Optional companions** — the *Companion apps* screen can still detect and launch DAVx5, Just
   Player or Round Sync if you want their advanced features, but nothing here depends on them.
 - **Polish** — Material 3 UI, dark mode, English and Simplified Chinese localization.

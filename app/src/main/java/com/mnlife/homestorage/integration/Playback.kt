@@ -2,6 +2,7 @@ package com.mnlife.homestorage.integration
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import com.mnlife.homestorage.data.Account
 import com.mnlife.homestorage.data.StorageFile
 import com.mnlife.homestorage.data.storage.PlaybackSource
@@ -54,6 +55,31 @@ object Playback {
             }
         return try {
             context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Play [file] from [account] with an external app of the user's choice, handing the media over
+     * through an `ACTION_VIEW` chooser. This lets a dedicated player handle formats or features the
+     * built-in player does not. Returns false when no external URI is available (e.g. NFS) or no app
+     * accepted the intent.
+     */
+    fun playExternal(context: Context, account: Account, file: StorageFile): Boolean {
+        val provider = StorageProviders.create(context, account)
+        val uriString = provider.externalPlaybackUri(file) ?: return false
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(uriString), FileTypes.mimeType(file))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val chooser = Intent.createChooser(intent, file.name).apply {
+            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(chooser)
             true
         } catch (_: Exception) {
             false
